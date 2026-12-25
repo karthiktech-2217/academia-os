@@ -32,11 +32,11 @@ function buildContext(submittedIds: string[]): string {
   ].join('\n');
 }
 
-async function askGemini(history: Msg[], systemText: string): Promise<ChatResponse> {
+async function askCopilot(history: Msg[], systemText: string, documentId: string | null): Promise<ChatResponse> {
   const messages = history.map(({ role, text }) => ({ role, content: text }));
   const response = await fetch('/api/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ systemInstruction: systemText, messages }),
+    body: JSON.stringify({ systemInstruction: systemText, messages, documentId }),
   });
   const data = (await response.json()) as ChatResponse;
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
@@ -50,6 +50,7 @@ export default function Copilot() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<StudyDocument[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -60,7 +61,10 @@ export default function Copilot() {
       const response = await fetch('/api/knowledge/documents');
       const data = (await response.json()) as DocumentResponse;
       if (!response.ok) throw new Error(data.error || 'Could not load study library.');
-      setDocuments(data.documents || []);
+      const loaded = data.documents || [];
+      setDocuments(loaded);
+      setSelectedId(current => loaded.some(document => document.id === current)
+        ? current : [...loaded].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))[0]?.id ?? null);
     } catch (err) {
       setLibraryError(err instanceof Error ? err.message : 'Could not load study library.');
     }
@@ -79,6 +83,7 @@ export default function Copilot() {
       });
       const data = (await response.json()) as DocumentResponse;
       if (!response.ok) throw new Error(data.error || `Upload failed (${response.status})`);
+      if (data.document) setSelectedId(data.document.id);
       await refreshDocuments();
     } catch (err) {
       setLibraryError(err instanceof Error ? err.message : 'Could not upload file.');
@@ -94,20 +99,22 @@ export default function Copilot() {
       const response = await fetch(`/api/knowledge/documents/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
       const data = (await response.json()) as DocumentResponse;
       if (!response.ok) throw new Error(data.error || 'Could not delete document.');
-      setDocuments((current) => current.filter((item) => item.id !== document.id));
+      const remaining = documents.filter(item => item.id !== document.id);
+      setDocuments(remaining);
+      setSelectedId(current => current === document.id ? remaining[0]?.id ?? null : current);
     } catch (err) {
       setLibraryError(err instanceof Error ? err.message : 'Could not delete document.');
     }
   };
 
-  const send = async (text: string) => {
+  const send = async (text: string, documentId = selectedId) => {
     const question = text.trim();
     if (!question || busy) return;
     const next: Msg[] = [...messages, { role: 'user', text: question }];
     setMessages(next); setInput(''); setBusy(true); setError(null);
     try {
-      const reply = await askGemini(next, buildContext(submitted));
-      setMessages([...next, { role: 'assistant', text: reply.text || 'Gemini returned an empty response.', sources: reply.sources }]);
+      const reply = await askCopilot(next.slice(-39), buildContext(submitted), documentId);
+      setMessages([...next, { role: 'assistant', text: reply.text || 'The Copilot returned an empty response.', sources: reply.sources }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally { setBusy(false); }
@@ -136,13 +143,21 @@ export default function Copilot() {
           <ul className="mt-4 divide-y divide-slate-200 dark:divide-white/10">
             {documents.map((document) => (
               <li key={document.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate">{document.name} <span className="text-xs text-slate-500">· {document.chunks} searchable sections</span></span>
+                <button type="button" className={`min-w-0 truncate text-left ${selectedId === document.id ? 'font-semibold text-violet-600' : ''}`} onClick={() => setSelectedId(document.id)} aria-pressed={selectedId === document.id}>
+                  {document.name} <span className="text-xs text-slate-500">· {document.chunks} searchable sections</span>
+                </button>
                 <button type="button" title={`Remove ${document.name}`} aria-label={`Remove ${document.name}`} className="btn-ghost !p-2 text-slate-500 hover:text-rose-500" onClick={() => void removeDocument(document)}><Trash2 size={15} /></button>
               </li>
             ))}
           </ul>
         ) : <p className="mt-4 text-xs text-slate-500">No study materials added yet.</p>}
-        <p className="mt-3 text-[11px] text-slate-500">Uploaded text is sent to Gemini to create searchable vectors and answer questions. Avoid confidential student records.</p>
+        {selectedId && <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Document selected</span>
+          <button type="button" className="btn-ghost text-xs" onClick={() => setSelectedId(null)}>General chat</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Summarize the selected document. Include an overview and key points.')}>Summarize selected document</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Create five revision questions with answers from the selected document.')}>Practice questions</button>
+        </div>}
+        <p className="mt-3 text-[11px] text-slate-500">Select a document to ask about it. Relevant excerpts are sent to Groq for answers. Avoid confidential student records.</p>
       </Card>
 
       <Card className="flex h-[58vh] flex-col !p-0">
@@ -173,7 +188,7 @@ export default function Copilot() {
           <div ref={endRef} />
         </div>
         <form onSubmit={onSubmit} className="flex gap-2 border-t border-slate-200 p-4 dark:border-white/10">
-          <input className="input" placeholder="Ask about your subjects, deadlines or notes…" value={input} disabled={busy} onChange={(e) => setInput(e.target.value)} />
+          <input className="input" placeholder={selectedId ? "Ask about the selected document…" : "Ask about your subjects, deadlines or notes…"} value={input} disabled={busy} onChange={(e) => setInput(e.target.value)} />
           <button type="submit" className="btn !px-4" disabled={busy || !input.trim()} aria-label="Send"><Send size={15} /></button>
         </form>
       </Card>
