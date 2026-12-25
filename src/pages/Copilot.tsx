@@ -1,33 +1,40 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, FileText, Loader2, Send, Sparkles, Trash2, Upload, User as UserIcon } from 'lucide-react';
 import { useStore } from '../store';
-import { ASSIGNMENTS, SUBJECTS } from '../data/demo';
-import { attendancePct, daysUntil, sgpa } from '../lib/calc';
+import { attendancePct, daysUntil } from '../lib/calc';
+import { latestTranscript } from '../lib/transcript';
+import { useWorkspace, type Workspace } from '../workspace';
 import { Card, PageHeader } from '../components/ui';
 
 interface Source { name: string; page: number | null }
 interface Msg { role: 'user' | 'assistant'; text: string; sources?: Source[] }
 interface ChatResponse { text?: string; sources?: Source[]; error?: string }
-interface StudyDocument { id: string; name: string; uploadedAt: string; chunks: number }
+interface StudyDocument { id: string; name: string; uploadedAt: string; chunks: number; subjectId?: string }
 interface DocumentResponse { documents?: StudyDocument[]; document?: StudyDocument; error?: string }
 const SUGGESTIONS = [
   'Which subject needs the most attention this week?',
   'Make a 3-day revision plan for my upcoming exams.',
-  'Explain how SGPA is calculated.',
+  'Show my recorded academic results.',
 ];
 
-function buildContext(submittedIds: string[]): string {
-  const subjectLines = SUBJECTS.map((s) =>
+function buildContext(data: Workspace, subjectId: string): string {
+  const marks = latestTranscript(data.transcript, data.semesters);
+  const subjects = subjectId ? data.subjects.filter(s => s.id === subjectId) : data.subjects;
+  const subjectLines = subjects.map((s) =>
     `- ${s.id} ${s.name}: grade ${s.grade}, ${s.credits} credits, internal ${s.internal}/${s.maxInternal}, attendance ${s.attended}/${s.total} (${attendancePct(s.attended, s.total).toFixed(1)}%)`,
   ).join('\n');
-  const pending = ASSIGNMENTS.filter((a) => !submittedIds.includes(a.id))
+  const pending = data.assignments.filter((a) => !a.done && (!subjectId || a.subjectId === subjectId))
     .map((a) => `- ${a.title} (${a.subjectId}), due ${a.due}, weight ${a.weight}%, about ${Math.ceil(daysUntil(a.due))} days left`)
     .join('\n');
   return [
     'You are the ACADEMIA OS AI Study Copilot, an academic assistant for one student.',
     'Be accurate, concise and encouraging. If you are unsure, say so. Do not invent grades, dates or institutional rules.',
-    'The data below is demo data from a prototype.',
-    `Current SGPA (calculated): ${sgpa(SUBJECTS).toFixed(2)}`,
+    'Explanation preference: ' + data.preferences.explanation,
+    'Only use the recorded data below. Say when records are missing.',
+    'Recorded SGPA: ' + (marks?.sgpa ?? 'not entered'),
+    'Recorded yearly CGPA: ' + (marks?.yearCgpa ?? 'not entered'),
+    'Upcoming exams: ' + data.exams.filter(e => !subjectId || e.subjectId === subjectId).map(e => e.title + ' ' + e.date + ' (' + e.subjectId + ')').join('; '),
+    'Study goals: ' + data.goals.map(g => g.title + ' ' + g.targetMinutes + ' minutes').join('; '),
     'Subjects:', subjectLines, 'Pending assignments:', pending || '- none',
   ].join('\n');
 }
@@ -44,7 +51,8 @@ async function askCopilot(history: Msg[], systemText: string, documentId: string
 }
 
 export default function Copilot() {
-  const { submitted } = useStore();
+  const { data: workspace } = useWorkspace();
+  const [contextSubject, setContextSubject] = useState('');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,6 +61,10 @@ export default function Copilot() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [uploadSubject, setUploadSubject] = useState('');
+  const [libraryFilter, setLibraryFilter] = useState('');
+  const [editingDocument, setEditingDocument] = useState<StudyDocument | null>(null);
+  const visibleDocuments = documents.filter(document => !libraryFilter || (libraryFilter === '__none__' ? !document.subjectId : document.subjectId === libraryFilter));
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -78,7 +90,7 @@ export default function Copilot() {
     setUploading(true);
     setLibraryError(null);
     try {
-      const response = await fetch(`/api/knowledge/documents?name=${encodeURIComponent(file.name)}`, {
+      const response = await fetch(`/api/knowledge/documents?name=${encodeURIComponent(file.name)}&subjectId=${encodeURIComponent(uploadSubject)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
       });
       const data = (await response.json()) as DocumentResponse;
@@ -91,6 +103,18 @@ export default function Copilot() {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const saveDocument = async () => {
+    if (!editingDocument) return;
+    try {
+      const response = await fetch('/api/knowledge/documents/' + encodeURIComponent(editingDocument.id), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editingDocument),
+      });
+      const result = (await response.json()) as DocumentResponse;
+      if (!response.ok) throw new Error(result.error || 'Could not update document.');
+      setEditingDocument(null); await refreshDocuments();
+    } catch (err) { setLibraryError(err instanceof Error ? err.message : 'Could not update document.'); }
   };
 
   const removeDocument = async (document: StudyDocument) => {
@@ -113,11 +137,24 @@ export default function Copilot() {
     const next: Msg[] = [...messages, { role: 'user', text: question }];
     setMessages(next); setInput(''); setBusy(true); setError(null);
     try {
-      const reply = await askCopilot(next.slice(-39), buildContext(submitted), documentId);
+      const reply = await askCopilot(next.slice(-39), buildContext(workspace, contextSubject), documentId);
       setMessages([...next, { role: 'assistant', text: reply.text || 'The Copilot returned an empty response.', sources: reply.sources }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally { setBusy(false); }
+  };
+
+  const summarize = async () => {
+    if (!selectedId || busy) return;
+    const next: Msg[] = [...messages, { role: 'user', text: 'Summarize the selected document.' }];
+    setMessages(next); setBusy(true); setError(null);
+    try {
+      const response = await fetch('/api/knowledge/documents/' + encodeURIComponent(selectedId) + '/summary', { method: 'POST' });
+      const result = (await response.json()) as ChatResponse;
+      if (!response.ok || !result.text) throw new Error(result.error || 'Could not summarize the document.');
+      setMessages([...next, { role: 'assistant', text: result.text, sources: result.sources }]);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not summarize the document.'); }
+    finally { setBusy(false); }
   };
 
   const onSubmit = (e: FormEvent) => { e.preventDefault(); void send(input); };
@@ -127,6 +164,7 @@ export default function Copilot() {
       <PageHeader title="AI Study Copilot" subtitle="Answers use your academic context and uploaded study materials" />
 
       <Card className="mb-5">
+        <div id="study-library" />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 font-semibold"><FileText size={17} className="text-violet-600" /> Study library</h2>
@@ -139,28 +177,57 @@ export default function Copilot() {
           </button>
         </div>
         {libraryError && <p className="mt-3 text-xs text-rose-500">{libraryError}</p>}
-        {documents.length > 0 ? (
+        <label className="mt-3 block text-xs text-slate-500">Organize new uploads by subject
+          <select className="input mt-1" value={uploadSubject} onChange={e => setUploadSubject(e.target.value)}>
+            <option value="">Uncategorized</option>{workspace.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        {documents.length > 0 && <label className="mt-3 block text-xs text-slate-500">Filter library
+          <select className="input mt-1" value={libraryFilter} onChange={e => setLibraryFilter(e.target.value)}>
+            <option value="">All subjects</option><option value="__none__">Uncategorized</option>
+            {workspace.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>}
+        {visibleDocuments.length > 0 ? (
           <ul className="mt-4 divide-y divide-slate-200 dark:divide-white/10">
-            {documents.map((document) => (
+            {visibleDocuments.map((document) => (
               <li key={document.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <button type="button" className={`min-w-0 truncate text-left ${selectedId === document.id ? 'font-semibold text-violet-600' : ''}`} onClick={() => setSelectedId(document.id)} aria-pressed={selectedId === document.id}>
-                  {document.name} <span className="text-xs text-slate-500">· {document.chunks} searchable sections</span>
+                  {document.name} <span className="text-xs text-slate-500">· {workspace.subjects.find(s => s.id === document.subjectId)?.name || 'Uncategorized'} · {document.chunks} searchable sections</span>
                 </button>
-                <button type="button" title={`Remove ${document.name}`} aria-label={`Remove ${document.name}`} className="btn-ghost !p-2 text-slate-500 hover:text-rose-500" onClick={() => void removeDocument(document)}><Trash2 size={15} /></button>
+                <span className="flex items-center gap-1">
+                  <button type="button" className="btn-ghost !px-2" onClick={() => setEditingDocument(document)}>Edit</button>
+                  <button type="button" title={`Remove ${document.name}`} aria-label={`Remove ${document.name}`} className="btn-ghost !p-2 text-slate-500 hover:text-rose-500" onClick={() => { if (window.confirm('Remove this study document?')) void removeDocument(document); }}><Trash2 size={15} /></button>
+                </span>
               </li>
             ))}
           </ul>
-        ) : <p className="mt-4 text-xs text-slate-500">No study materials added yet.</p>}
-        {selectedId && <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-500">Document selected</span>
-          <button type="button" className="btn-ghost text-xs" onClick={() => setSelectedId(null)}>General chat</button>
-          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Summarize the selected document. Include an overview and key points.')}>Summarize selected document</button>
-          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Create five revision questions with answers from the selected document.')}>Practice questions</button>
+        ) : <p className="mt-4 text-xs text-slate-500">{documents.length ? 'No documents match this filter.' : 'No study materials added yet.'}</p>}
+        {editingDocument && <div className="mt-3 space-y-2">
+          <label className="block text-xs">Document name<input className="input" value={editingDocument.name} onChange={e => setEditingDocument({ ...editingDocument, name: e.target.value })} /></label>
+          <label className="block text-xs">Subject<select className="input" value={editingDocument.subjectId || ''} onChange={e => setEditingDocument({ ...editingDocument, subjectId: e.target.value })}>
+            <option value="">Uncategorized</option>{workspace.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select></label>
+          <button className="btn" onClick={() => void saveDocument()}>Save document</button>
+          <button className="btn-ghost ml-2" onClick={() => setEditingDocument(null)}>Cancel</button>
         </div>}
-        <p className="mt-3 text-[11px] text-slate-500">Select a document to ask about it. Relevant excerpts are sent to Groq for answers. Avoid confidential student records.</p>
+        {selectedId && <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Selected · {documents.find(d => d.id === selectedId)?.name}</span>
+          <button type="button" className="btn-ghost text-xs" onClick={() => setSelectedId(null)}>General chat</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void summarize()}>Summarize selected document</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Create five revision questions with answers from the selected document.')}>Practice questions</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Create revision notes and key points from the selected document.')}>Revision notes</button>
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={() => void send('Make flashcards from the selected document. Give a question and answer for each.')}>Flashcards</button>
+        </div>}
+        <p className="mt-3 text-[11px] text-slate-500">Select a document to ask about it. Excerpts are sent to Groq for answers. Summarizing long documents may use multiple AI requests. Avoid confidential student records.</p>
       </Card>
 
       <Card className="flex h-[58vh] flex-col !p-0">
+        <label className="px-4 pt-3 text-xs text-slate-500">Academic context
+          <select className="input mt-1" value={contextSubject} onChange={e => setContextSubject(e.target.value)}>
+            <option value="">All subjects</option>{workspace.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {messages.length === 0 && (
             <div className="grid h-full place-items-center text-center">

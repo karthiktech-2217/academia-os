@@ -4,12 +4,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, CheckCircle2 } from 'lucide-react';
 import { useStore } from '../store';
 import { NAV } from '../nav';
+import { useWorkspace } from '../workspace';
 import CommandPalette from './CommandPalette';
 
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { theme, toggleTheme, logout, toasts, user } = useStore();
+  const { data, mode, storageError } = useWorkspace();
   const location = useLocation();
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export default function Layout() {
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
             <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium">{user?.name}</p>
+              <p className="text-sm font-medium">{data.preferences.name || user?.name}</p>
               <p className="text-[11px] text-slate-500">{user?.role}</p>
             </div>
             <button onClick={logout} className="btn-ghost !px-2.5" aria-label="Log out">
@@ -100,6 +102,8 @@ export default function Layout() {
         </nav>
 
         <main className="flex-1 p-4 md:p-8">
+          {storageError && <p role="alert" className="mb-3 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">Changes cannot be saved. Browser storage may be unavailable or contain an unreadable workspace. Existing stored data has been left untouched.</p>}
+          {mode === 'sample' && <p className="mb-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-600">Sample workspace · Change back in Student Settings.</p>}
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

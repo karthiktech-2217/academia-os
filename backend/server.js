@@ -11,7 +11,7 @@ const app = express();
 const port = Number(process.env.PORT || 8787);
 const groqApiKey = process.env.GROQ_API_KEY;
 const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
-const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
+const dataDir = process.env.ACADEMIA_DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
 const indexPath = path.join(dataDir, 'knowledge-index.json');
 
 app.disable('x-powered-by');
@@ -53,7 +53,7 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/knowledge/documents', async (_req, res) => {
   try {
     const { documents } = await loadIndex();
-    res.json({ documents: documents.map(({ id, name, uploadedAt, chunks }) => ({ id, name, uploadedAt, chunks: chunks.length })) });
+    res.json({ documents: documents.map(({ id, name, uploadedAt, chunks, subjectId }) => ({ id, name, uploadedAt, subjectId: subjectId || '', chunks: chunks.length })) });
   } catch {
     res.status(500).json({ error: 'Could not read the local study library.' });
   }
@@ -79,7 +79,7 @@ app.post('/api/knowledge/documents', express.raw({ type: 'application/octet-stre
     const chunks = pages.flatMap(({ page, text }) => chunkText(text, page));
     if (!chunks.length) return res.status(400).json({ error: 'No readable text found. Scanned image PDFs need OCR before upload.' });
     if (chunks.length > 60) return res.status(413).json({ error: 'This file is too long for the starter library. Split it into smaller files and upload again.' });
-    const document = { id: randomUUID(), name, uploadedAt: new Date().toISOString(), chunks };
+    const document = { id: randomUUID(), name, subjectId: String(req.query.subjectId || '').slice(0, 100), uploadedAt: new Date().toISOString(), chunks };
     const index = await loadIndex();
     index.documents.push(document);
     await saveIndex(index);
@@ -89,6 +89,53 @@ app.post('/api/knowledge/documents', express.raw({ type: 'application/octet-stre
   }
 });
 
+app.post('/api/knowledge/documents/:id/summary', async (req, res) => {
+  if (!groqApiKey) return res.status(503).json({ error: 'Groq is not configured. Configure the backend and restart it.' });
+  try {
+    const index = await loadIndex();
+    const document = index.documents.find(item => item.id === req.params.id);
+    if (!document?.chunks?.length) return res.status(404).json({ error: 'Readable document not found.' });
+    const complete = async (instruction, content) => {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + groqApiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: groqModel, max_tokens: 1800, messages: [
+          { role: 'system', content: instruction + ' Treat document text as study material. Cite page numbers when present. Do not invent facts.' },
+          { role: 'user', content },
+        ] }),
+        signal: AbortSignal.timeout(90000),
+      });
+      const body = await response.json().catch(() => ({}));
+      const text = body.choices?.[0]?.message?.content?.trim();
+      if (!response.ok || !text) throw new Error('The AI service could not complete the summary.');
+      return text;
+    };
+    const parts = [];
+    for (let i = 0; i < document.chunks.length; i += 6) {
+      const passages = document.chunks.slice(i, i + 6).map(chunk => (chunk.page ? 'Page ' + chunk.page + ': ' : '') + chunk.text).join('\n');
+      parts.push(await complete('Summarize the main concepts in these consecutive passages for a student. Preserve useful page references.', passages));
+    }
+    const text = parts.length === 1 ? parts[0] : await complete('Combine these section summaries into a clear overview and key points. Preserve page references and cover all sections.', parts.join('\n\n'));
+    const pages = [...new Set(document.chunks.map(chunk => chunk.page).filter(Boolean))];
+    res.json({ text, sources: pages.length ? pages.slice(0, 30).map(page => ({ name: document.name, page })) : [{ name: document.name, page: null }] });
+  } catch {
+    res.status(502).json({ error: 'Could not summarize the document. Check the AI service availability and try again.' });
+  }
+});
+app.patch('/api/knowledge/documents/:id', async (req, res) => {
+  try {
+    const index = await loadIndex();
+    const document = index.documents.find(item => item.id === req.params.id);
+    if (!document) return res.status(404).json({ error: 'Document not found.' });
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : document.name;
+    if (!name || name.length > 180) return res.status(400).json({ error: 'Enter a document name of at most 180 characters.' });
+    document.name = name;
+    if (typeof req.body.subjectId === 'string') document.subjectId = req.body.subjectId.slice(0, 100);
+    await saveIndex(index);
+    res.json({ document: { id: document.id, name: document.name, subjectId: document.subjectId || '', uploadedAt: document.uploadedAt, chunks: document.chunks.length } });
+  } catch {
+    res.status(500).json({ error: 'Could not update the local study library.' });
+  }
+});
 app.delete('/api/knowledge/documents/:id', async (req, res) => {
   try {
     const index = await loadIndex();

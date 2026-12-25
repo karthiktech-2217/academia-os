@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useStore } from './store';
+import { WorkspaceProvider, useWorkspace } from './workspace';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Overview from './pages/Overview';
@@ -10,32 +11,42 @@ import Assignments from './pages/Assignments';
 import Examinations from './pages/Examinations';
 import Copilot from './pages/Copilot';
 import Analytics from './pages/Analytics';
-import ComingSoon from './pages/ComingSoon';
+import Settings from './pages/Settings';
+import Planner from './pages/Planner';
+import Notifications from './pages/Notifications';
+import Activities from './pages/Activities';
 
+function Home() {
+  const { data } = useWorkspace();
+  return data.preferences.defaultPage === '/' ? <Overview /> : <Navigate to={data.preferences.defaultPage} replace />;
+}
+function WorkspaceRoutes() {
+  return <Routes>
+    <Route element={<Layout />}>
+      <Route index element={<Home />} />
+      <Route path="overview" element={<Overview />} />
+      <Route path="academics" element={<Academics />} />
+      <Route path="semester-marks" element={<Navigate to="/academics" replace />} />
+      <Route path="attendance" element={<Attendance />} />
+      <Route path="timetable" element={<Timetable />} />
+      <Route path="assignments" element={<Assignments />} />
+      <Route path="examinations" element={<Examinations />} />
+      <Route path="copilot" element={<Copilot />} />
+      <Route path="library" element={<Navigate to="/copilot#study-library" replace />} />
+      <Route path="analytics" element={<Analytics />} />
+      <Route path="planner" element={<Planner />} />
+      <Route path="placement" element={<Activities key="placement" kind="placement" />} />
+      <Route path="campus" element={<Activities key="campus" kind="campus" />} />
+      <Route path="notifications" element={<Notifications />} />
+      <Route path="profile" element={<Navigate to="/settings" replace />} />
+      <Route path="settings" element={<Settings />} />
+      <Route path="messages" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </Routes>;
+}
 export default function App() {
   const { user } = useStore();
   if (!user) return <Login />;
-
-  return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Overview />} />
-        <Route path="academics" element={<Academics />} />
-        <Route path="attendance" element={<Attendance />} />
-        <Route path="timetable" element={<Timetable />} />
-        <Route path="assignments" element={<Assignments />} />
-        <Route path="examinations" element={<Examinations />} />
-        <Route path="copilot" element={<Copilot />} />
-        <Route path="analytics" element={<Analytics />} />
-        <Route path="library" element={<ComingSoon title="Digital Library" description="Books, reservations and borrowing history" features={['Book availability tracking', 'Book reservation', 'Borrowing history', 'Digital reading resources']} />} />
-        <Route path="placement" element={<ComingSoon title="Placement Hub" description="Career development and placement preparation" features={['Resume builder and analysis', 'Skill assessment', 'Coding and aptitude trackers', 'Interview schedules and application tracking']} />} />
-        <Route path="campus" element={<ComingSoon title="Campus Life" description="Events, clubs, announcements and services" features={['College events and registration', 'Clubs and societies', 'Hostel and transport information', 'Grievance and feedback management']} />} />
-        <Route path="messages" element={<ComingSoon title="Messages" description="Student-faculty and group messaging" features={['Direct messages', 'Class group discussions', 'File sharing', 'Real-time updates via Socket.IO']} />} />
-        <Route path="notifications" element={<ComingSoon title="Notifications" description="Alerts, reminders and announcements" features={['Deadline reminders', 'Absence and shortage alerts', 'Email and push notifications', 'Notification preferences']} />} />
-        <Route path="profile" element={<ComingSoon title="My Profile" description="Personal details, security and login history" features={['Profile editing', 'Two-factor authentication', 'Login history and devices', 'Password recovery']} />} />
-        <Route path="settings" element={<ComingSoon title="Settings" description="Preferences and system configuration" features={['Dashboard widget layout', 'Notification preferences', 'Privacy controls', 'Data export']} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
-  );
+  return <WorkspaceProvider key={user.email.toLowerCase()} email={user.email}><WorkspaceRoutes /></WorkspaceProvider>;
 }

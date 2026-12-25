@@ -47,7 +47,7 @@ export default function Login() {
         <button type="submit" className="btn w-full">Sign in</button>
 
         <p className="rounded-xl bg-amber-400/10 p-3 text-center text-xs text-amber-600 dark:text-amber-300">
-          Demo sign-in. Any valid email and a 6+ character password works. Real authentication arrives in Phase 2.
+          Local prototype sign-in. Use any email and a 6+ character password to open a browser-local workspace.
         </p>
       </motion.form>
     </div>

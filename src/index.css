@@ -28,3 +28,15 @@
     @apply rounded-full px-3 py-1 text-xs font-medium transition;
   }
 }
+
+html[data-accent="blue"] { --workspace-accent: #2563eb; }
+html[data-accent="teal"] { --workspace-accent: #0d9488; }
+html[data-accent="blue"] .btn, html[data-accent="teal"] .btn {
+  background: var(--workspace-accent);
+  box-shadow: none;
+}
+html[data-accent="blue"] .text-violet-500, html[data-accent="teal"] .text-violet-500,
+html[data-accent="blue"] .text-violet-600, html[data-accent="teal"] .text-violet-600 {
+  color: var(--workspace-accent);
+}
+html[data-density="compact"] .glass { padding: 0.875rem; }

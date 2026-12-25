@@ -1,105 +1,68 @@
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import { STUDY_HEATMAP, SUBJECTS } from '../data/demo';
-import { GRADE_POINTS, attendancePct } from '../lib/calc';
-import { Card, DemoBadge, PageHeader, SectionTitle } from '../components/ui';
-
-type Level = 'low' | 'medium' | 'high';
-interface Risk { id: string; name: string; factors: string[]; level: Level }
-
-function computeRisks(): Risk[] {
-  return SUBJECTS.map((s) => {
-    const factors: string[] = [];
-    const att = attendancePct(s.attended, s.total);
-    const internalPct = (s.internal / s.maxInternal) * 100;
-    if (att < 75) factors.push(`Attendance ${att.toFixed(0)}% is below 75%`);
-    if (internalPct < 60) factors.push(`Internal marks ${internalPct.toFixed(0)}% are below 60%`);
-    if ((GRADE_POINTS[s.grade] ?? 0) <= 6) factors.push(`Grade ${s.grade} is in the lower range`);
-    const level: Level = factors.length >= 2 ? 'high' : factors.length === 1 ? 'medium' : 'low';
-    return { id: s.id, name: s.name, factors, level };
-  });
-}
-
-const levelStyle: Record<Level, string> = {
-  low: 'bg-emerald-500/15 text-emerald-500',
-  medium: 'bg-amber-500/15 text-amber-500',
-  high: 'bg-rose-500/15 text-rose-500',
-};
-
+import { Card, Empty, PageHeader, Progress, SectionTitle } from '../components/ui';
+import { attendancePct } from '../lib/calc';
+import { gradeForPercent } from '../lib/academic-math';
+import { localDate, useWorkspace } from '../workspace';
+import { latestTranscript } from '../lib/transcript';
 export default function Analytics() {
-  const risks = computeRisks();
-  const weeks = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'];
-  const maxHours = Math.max(...Object.values(STUDY_HEATMAP).flat());
-
-  return (
-    <div>
-      <PageHeader title="Learning Analytics" subtitle="Risk radar and study-time heatmap">
-        <DemoBadge />
-      </PageHeader>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <SectionTitle>Academic risk radar</SectionTitle>
-          <p className="mb-4 text-xs text-slate-500">
-            Rule-based flags from attendance, internal marks and grades. They show which factors contributed. They are not machine-learning predictions.
-          </p>
-          <div className="space-y-3">
-            {risks.map((r) => (
-              <div key={r.id} className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-medium">{r.name}</p>
-                  <span className={`chip shrink-0 capitalize ${levelStyle[r.level]}`}>{r.level} risk</span>
-                </div>
-                {r.factors.length > 0 ? (
-                  <ul className="mt-2 space-y-1 text-xs text-slate-500">
-                    {r.factors.map((f) => (
-                      <li key={f} className="flex items-center gap-1.5"><ShieldAlert size={12} className="text-rose-500" /> {f}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-                    <ShieldCheck size={12} className="text-emerald-500" /> No risk factors triggered
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <SectionTitle>Study-time heatmap (hours per week)</SectionTitle>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-slate-500">
-                  <th className="pb-2 text-left font-medium">Subject</th>
-                  {weeks.map((w) => <th key={w} className="pb-2 text-center font-medium">{w}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {SUBJECTS.map((s) => (
-                  <tr key={s.id}>
-                    <td className="py-1 pr-3 font-medium">{s.id}</td>
-                    {(STUDY_HEATMAP[s.id] ?? []).map((h, i) => (
-                      <td key={i} className="p-1">
-                        <div
-                          className="grid h-9 place-items-center rounded-lg bg-violet-500 font-medium text-white"
-                          style={{ opacity: 0.15 + (h / maxHours) * 0.85 }}
-                          title={`${h} hours`}
-                        >
-                          {h}
-                        </div>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-4 text-xs text-slate-500">
-            Subjects with consistently low hours are candidates for extra revision. Demo values, not tracked sessions.
-          </p>
-        </Card>
-      </div>
+  const { data } = useWorkspace();
+  const marks = latestTranscript(data.transcript, data.semesters);
+  const weeks = Array.from({ length: 6 }, (_, i) => {
+    const end = new Date(); end.setDate(end.getDate() - (5 - i) * 7);
+    const start = new Date(end); start.setDate(start.getDate() - 6);
+    return { start: localDate(start), end: localDate(end) };
+  });
+  const minutes = (start: string, end: string) => data.sessions.filter(s => s.done && s.date >= start && s.date <= end).reduce((n, s) => n + s.minutes, 0);
+  const done = data.assignments.filter(a => a.done).length;
+  return <div>
+    <PageHeader title="Learning analytics" subtitle="Insights from your recorded academic activity." />
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <SectionTitle>Subject performance</SectionTitle>
+        {!data.subjects.length && <Empty text="Add subjects to see performance." />}
+        {data.subjects.map(s => {
+          const attendance = attendancePct(s.attended, s.total);
+          const exams = data.exams.filter(e => e.subjectId === s.id && e.marks !== undefined && e.maxMarks);
+          const examPct = exams.length ? exams.reduce((n, e) => n + (e.marks || 0) / (e.maxMarks || 1) * 100, 0) / exams.length : null;
+          const weight = data.preferences.internalWeight / 100;
+          const projection = examPct === null ? null : (s.internal / s.maxInternal * 100 * weight + examPct * (1 - weight));
+          return <div key={s.id} className="border-t border-slate-200 py-3 dark:border-white/10">
+            <p className="font-medium">{s.name}</p>
+            <p className="my-2 text-xs text-slate-500">Attendance · {s.total ? attendance.toFixed(1) + '%' : 'No records'}</p>
+            <Progress value={attendance} color={s.color} />
+            <p className="mt-2 text-xs text-slate-500">Internal · {(s.internal / s.maxInternal * 100).toFixed(1)}% · {s.grade || 'Ungraded'}</p>
+            {projection !== null && <p className="mt-1 text-xs">Estimated combined mark · {projection.toFixed(1)}% · {gradeForPercent(projection, data.preferences.gradeBoundaries) || 'Below configured grades'}</p>}
+          </div>;
+        })}
+        <p className="text-xs text-slate-500">Estimates combine the internal percentage with the mean recorded exam percentage using your configured weight.</p>
+      </Card>
+      <Card>
+        <SectionTitle>Study activity</SectionTitle>
+        {weeks.map(w => <div key={w.start} className="mb-3">
+          <p className="mb-1 text-xs text-slate-500">{w.start} – {w.end} · {minutes(w.start, w.end)} min</p>
+          <Progress value={minutes(w.start, w.end) / (data.preferences.dailyMinutes * 7) * 100} />
+        </div>)}
+        <p className="text-sm">Assignments completed · {done}/{data.assignments.length}</p>
+        <Progress value={done / Math.max(1, data.assignments.length) * 100} />
+        {marks && <p className="mt-2 text-sm">My Academics · {marks.semester ? 'Sem ' + marks.semester + ' SGPA ' + (marks.sgpa ?? '—') + ' · ' : ''}Year {marks.year} CGPA {marks.yearCgpa ?? '—'}</p>}
+      </Card>
+      <Card>
+        <SectionTitle>Attendance and deadline trends</SectionTitle>
+        {weeks.map(w => {
+          const records = data.attendanceRecords.filter(r => r.date >= w.start && r.date <= w.end);
+          const present = records.filter(r => r.present).length;
+          const assignments = data.assignments.filter(a => a.due.slice(0, 10) >= w.start && a.due.slice(0, 10) <= w.end);
+          return <div key={w.start} className="border-t border-slate-200 py-2 dark:border-white/10">
+            <p className="text-xs text-slate-500">{w.start} – {w.end}</p>
+            <p className="text-sm">Classes present · {present}/{records.length} · Assignments completed · {assignments.filter(a => a.done).length}/{assignments.length}</p>
+          </div>;
+        })}
+        <p className="text-xs text-slate-500">Attendance trends use dated class records. Assignment totals are grouped by deadline.</p>
+      </Card>
+      <Card>
+        <SectionTitle>Exam readiness</SectionTitle>
+        {!data.exams.length && <Empty text="Add examinations and record preparation progress." />}
+        {data.exams.map(e => <div key={e.id} className="mb-3"><p className="text-sm">{e.title} · {e.preparation}% prepared</p><Progress value={e.preparation} /></div>)}
+      </Card>
     </div>
-  );
+  </div>;
 }

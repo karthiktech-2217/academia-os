@@ -1,106 +1,72 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { SUBJECTS } from '../data/demo';
-import { attendancePct, classesCanMiss, classesMustAttend } from '../lib/calc';
-import { Card, DemoBadge, PageHeader, Progress, SectionTitle } from '../components/ui';
-
-const REQUIRED_DEFAULT = 75;
-
+import { Card, Empty, PageHeader, Progress, SectionTitle } from '../components/ui';
+import { Field, NumberField } from '../components/fields';
+import { attendancePct } from '../lib/calc';
+import { attendancePlan } from '../lib/academic-math';
+import { localDate, uid, useWorkspace } from '../workspace';
 export default function Attendance() {
-  const [subjectId, setSubjectId] = useState(SUBJECTS[0].id);
-  const [required, setRequired] = useState(REQUIRED_DEFAULT);
+  const { data, update } = useWorkspace();
+  const [subjectId, setSubjectId] = useState(data.subjects[0]?.id || '');
+  const [date, setDate] = useState(localDate());
+  const [present, setPresent] = useState(true);
   const [remaining, setRemaining] = useState(10);
-  const subject = SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0];
-
-  const pct = attendancePct(subject.attended, subject.total);
-  const canMiss = classesCanMiss(subject.attended, subject.total, required, remaining);
-  const mustAttend = classesMustAttend(subject.attended, subject.total, required, remaining);
-  const unreachable = mustAttend > remaining;
-
-  let outcome: { tone: 'ok' | 'bad'; text: string };
-  if (unreachable) {
-    outcome = { tone: 'bad', text: `Reaching ${required}% is not possible with ${remaining} classes left, even if you attend every one.` };
-  } else if (canMiss >= 0) {
-    outcome = { tone: 'ok', text: `You can miss up to ${canMiss} of the ${remaining} remaining classes and still stay at or above ${required}%.` };
-  } else {
-    outcome = { tone: 'bad', text: `You must attend at least ${mustAttend} of the ${remaining} remaining classes to reach ${required}%.` };
-  }
-
-  return (
-    <div>
-      <PageHeader title="Attendance" subtitle="Subject-wise tracking, shortage warnings and a planning calculator">
-        <DemoBadge />
-      </PageHeader>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {SUBJECTS.map((s) => {
-          const p = attendancePct(s.attended, s.total);
-          const short = p < REQUIRED_DEFAULT;
-          return (
-            <Card key={s.id}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{s.name}</p>
-                  <p className="text-xs text-slate-500">{s.attended} of {s.total} classes attended</p>
-                </div>
-                <span className={`chip shrink-0 ${short ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}`}>
-                  {p.toFixed(1)}%
-                </span>
-              </div>
-              <div className="mt-4"><Progress value={p} color={short ? '#f43f5e' : s.color} /></div>
-              {short && (
-                <p className="mt-3 flex items-center gap-1.5 text-xs text-rose-500">
-                  <AlertTriangle size={13} /> Below the {REQUIRED_DEFAULT}% requirement
-                </p>
-              )}
-              <button onClick={() => setSubjectId(s.id)} className="mt-3 text-xs text-violet-500 hover:underline">
-                Use in calculator
-              </button>
-            </Card>
-          );
-        })}
-      </div>
-
-      <div className="mt-6">
-        <Card>
-          <SectionTitle>Attendance calculator</SectionTitle>
-          <div className="grid gap-4 md:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-xs text-slate-500">Subject</label>
-              <select className="input" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-                {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.id} · {s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-slate-500">Required %</label>
-              <input
-                type="number" min={1} max={100} className="input" value={required}
-                onChange={(e) => setRequired(Math.min(100, Math.max(1, Number(e.target.value) || 0)))}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-slate-500">Classes remaining this term</label>
-              <input
-                type="number" min={0} max={200} className="input" value={remaining}
-                onChange={(e) => setRemaining(Math.max(0, Number(e.target.value) || 0))}
-              />
-            </div>
-            <div className="flex items-end">
-              <p className="text-sm text-slate-500">Current: <span className="font-semibold text-slate-900 dark:text-white">{pct.toFixed(1)}%</span></p>
-            </div>
-          </div>
-
-          <div className={`mt-6 rounded-xl p-5 ${outcome.tone === 'ok' ? 'bg-emerald-500/10' : 'bg-rose-500/10'}`}>
-            <p className={`flex items-start gap-2 text-sm ${outcome.tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-              {outcome.tone === 'ok' ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />}
-              {outcome.text}
-            </p>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Calculated from demo attendance. Confirm against your institution's official records.
-            </p>
-          </div>
-        </Card>
-      </div>
-    </div>
-  );
+  const subject = data.subjects.find(s => s.id === subjectId) || data.subjects[0];
+  const target = subject?.attendanceTarget ?? data.preferences.attendanceTarget;
+  const plan = subject && attendancePlan(subject.attended, subject.total, target, remaining);
+  return <div>
+    <PageHeader title="Attendance" subtitle="Record classes and plan toward your own attendance targets." />
+    {!subject ? <Empty text="Add subjects in My Academics to track attendance." /> : <div className="grid gap-4 lg:grid-cols-2">
+      {data.subjects.map(s => {
+        const pct = attendancePct(s.attended, s.total), required = s.attendanceTarget ?? data.preferences.attendanceTarget;
+        return <Card key={s.id}>
+          <SectionTitle>{s.name}</SectionTitle>
+          <p className="text-sm">{s.attended} / {s.total} classes · {s.total ? pct.toFixed(1) + '%' : 'No classes recorded'}</p>
+          <div className="my-3"><Progress value={pct} color={s.total && pct < required ? '#f43f5e' : s.color} /></div>
+          <NumberField label="Attendance target (%)" min={1} value={required} onChange={n => update(p => ({ ...p, subjects: p.subjects.map(x => x.id === s.id ? { ...x, attendanceTarget: n } : x) }))} />
+          <button className="mt-3 text-sm text-violet-500" onClick={() => setSubjectId(s.id)}>Use in calculator</button>
+        </Card>;
+      })}
+      <Card>
+        <SectionTitle>Record a class</SectionTitle>
+        <form className="space-y-3" onSubmit={e => {
+          e.preventDefault();
+          update(p => ({ ...p, subjects: p.subjects.map(s => s.id === subject.id ? { ...s, total: s.total + 1, attended: s.attended + Number(present) } : s),
+            attendanceRecords: [...p.attendanceRecords, { id: uid(), subjectId: subject.id, date, present }] }));
+        }}>
+          <Field label="Subject"><select className="input" value={subject.id} onChange={e => setSubjectId(e.target.value)}>{data.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field label="Date"><input className="input" type="date" required value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="Status"><select className="input" value={String(present)} onChange={e => setPresent(e.target.value === 'true')}><option value="true">Present</option><option value="false">Absent</option></select></Field>
+          <button className="btn" type="submit">Record attendance</button>
+        </form>
+      </Card>
+      <Card>
+        <SectionTitle>Attendance planner</SectionTitle>
+        <p className="mb-3 text-sm">{subject.name} · target {target}%</p>
+        <NumberField label="Classes remaining" max={1000} value={remaining} onChange={setRemaining} />
+        <p className="mt-3 text-sm">{plan && (plan.reachable ? `Attend at least ${plan.must} of ${remaining} remaining classes. You can miss up to ${plan.canMiss}.` : 'The target is unreachable with the classes remaining.')}</p>
+        <p className="mt-2 text-xs text-slate-500">Based on recorded attendance and the number of remaining classes you enter.</p>
+      </Card>
+      <Card className="lg:col-span-2">
+        <SectionTitle>Recorded classes</SectionTitle>
+        {!data.attendanceRecords.length && <Empty text="New class records will appear here." />}
+        {[...data.attendanceRecords].reverse().map(r => <div key={r.id} className="flex items-center justify-between gap-2 border-t py-2 dark:border-white/10">
+          <span className="text-sm">{data.subjects.find(s => s.id === r.subjectId)?.name} · {r.date}</span>
+          <button className="btn-ghost" onClick={() => update(p => ({ ...p,
+            attendanceRecords: p.attendanceRecords.map(x => x.id === r.id ? { ...x, present: !x.present } : x),
+            subjects: p.subjects.map(s => s.id === r.subjectId ? { ...s, attended: Math.max(0, Math.min(s.total, s.attended + (r.present ? -1 : 1))) } : s),
+          }))}>{r.present ? 'Present' : 'Absent'} · Change</button>
+          <button className="text-rose-500" onClick={() => {
+            if (window.confirm('Delete this attendance record and adjust the class totals?')) update(p => ({ ...p,
+              attendanceRecords: p.attendanceRecords.filter(x => x.id !== r.id),
+              subjects: p.subjects.map(s => {
+                if (s.id !== r.subjectId) return s;
+                const total = Math.max(0, s.total - 1);
+                return { ...s, total, attended: Math.max(0, Math.min(total, s.attended - Number(r.present))) };
+              }),
+            }));
+          }}>Delete</button>
+        </div>)}
+      </Card>
+    </div>}
+  </div>;
 }
