@@ -1,0 +1,14 @@
+# Query: gemini-2.0-flas
+# ContextLines: 1
+
+2 results - 2 files
+
+academia-os\src\pages\Copilot.tsx:
+  13  
+  14: const MODEL = 'gemini-3.8-flash';
+  15  const SUGGESTIONS = [
+
+src\pages\Copilot.tsx:
+  13  
+  14: const MODEL = 'gemini-3.8-flash';
+  15  const SUGGESTIONS = [
