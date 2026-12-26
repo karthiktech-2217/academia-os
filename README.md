@@ -6,7 +6,7 @@ A personalized academic workspace built with React, TypeScript, Vite, Tailwind a
 
 Install Node.js 20 or newer, then run `npm install` in the project folder.
 
-Start the backend with `npm run backend:dev` and the frontend in another terminal with `npm run dev`. Open the address printed by Vite.
+Run `npm run dev`. It starts the backend and the website together and creates `.env` with staff invite codes on first run. Open the address printed by Vite. For a single-server build, run `npm start` and open http://localhost:8787.
 
 For AI answers, configure `GROQ_API_KEY` and optionally `GROQ_MODEL` in the local `.env` file, then restart the backend. Library uploads accept readable PDF, TXT and Markdown files up to 8 MB. Scanned PDFs need OCR before upload. Long summaries may make multiple Groq requests.
 
@@ -20,9 +20,9 @@ The dashboard and analytics use recorded data. Sample records live in a separate
 
 ## Storage and limitations
 
-Student records and preferences are saved in the current browser's local storage. The prototype sign-in selects a browser-local workspace by email. It does not provide a production account service or sync records across devices.
+Sign in needs the backend. Accounts and synced workspaces are stored in `backend/data/platform.json` (or `ACADEMIA_DATA_DIR`), with a browser copy for offline edits. Each account has its own study library.
 
-Study documents are stored on the backend computer in `backend/data/knowledge-index.json` by default. Set `ACADEMIA_DATA_DIR` to use a different directory. The library is shared by this local backend instance, including sample mode. It does not provide separate student accounts or cloud storage.
+To allow staff sign-up, set `FACULTY_INVITE_CODE` and `HOD_INVITE_CODE` in `.env`. Attendance is managed through classes (see below). Use HTTPS before putting this on a network.
 
 AI responses require a working Groq configuration. Document summaries process consecutive passages in batches and combine the results. General questions use keyword retrieval within the selected document when applicable.
 
@@ -33,3 +33,7 @@ Reminders appear inside the application. Email, background push, institutional i
 Run `npm test`, `npm run typecheck` and `npm run build`. Tests use temporary library data and a simulated AI response. They do not call Groq.
 
 See `PHASE2.md` for the implementation checklist and remaining work.
+
+## Classes and attendance
+
+Faculty or HOD create a class on the Department page and give students its join code. "Start attendance" shows a 6-digit code valid for 5 minutes; students enter it on the Attendance page. Faculty can correct any mark, export CSV and post assignments. A code can still be passed to an absent friend, so check the headcount before closing.

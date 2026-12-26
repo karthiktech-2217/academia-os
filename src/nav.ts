@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { LayoutDashboard, GraduationCap, CalendarCheck, CalendarDays, ClipboardList, FileText, Bot, LineChart, BookOpen, Bell, Settings, Briefcase, School } from 'lucide-react';
+import { LayoutDashboard, GraduationCap, CalendarCheck, CalendarDays, ClipboardList, FileText, Bot, LineChart, BookOpen, Bell, Settings, Briefcase, School, Building2 } from 'lucide-react';
 export interface NavItem { to: string; label: string; icon: LucideIcon }
 export const NAV: NavItem[] = [
   { to: '/overview', label: 'Overview', icon: LayoutDashboard },
@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { to: '/analytics', label: 'Learning Analytics', icon: LineChart },
   { to: '/placement', label: 'Placement Tracker', icon: Briefcase },
   { to: '/campus', label: 'Campus Activities', icon: School },
+  { to: '/department', label: 'Department', icon: Building2 },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/settings', label: 'Student Settings', icon: Settings },
 ];

@@ -74,7 +74,7 @@ function PreferencesForm() {
       <SectionTitle>Dashboard and appearance</SectionTitle>
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Accent"><select className="input" value={draft.accent} onChange={e => change('accent', e.target.value as Preferences['accent'])}>
-          {['violet', 'blue', 'teal'].map(v => <option key={v}>{v}</option>)}
+          {['violet', 'blue', 'teal'].map(v => <option key={v} value={v}>{v === 'violet' ? 'indigo' : v}</option>)}
         </select></Field>
         <Field label="Density"><select className="input" value={draft.density} onChange={e => change('density', e.target.value as Preferences['density'])}>
           <option>comfortable</option><option>compact</option>

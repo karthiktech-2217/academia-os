@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Card, Empty, SectionTitle } from '../components/ui';
+import MarksImport from '../components/MarksImport';
 import { Field, NumberField } from '../components/fields';
 import { uid, useWorkspace, type StudentSubject } from '../workspace';
 
-const fresh = (): StudentSubject => ({ id: '', name: '', credits: 3, grade: '', attended: 0, total: 0, internal: 0, maxInternal: 100, color: '#8b5cf6', faculty: '' });
+const fresh = (): StudentSubject => ({ id: '', name: '', credits: 3, grade: '', attended: 0, total: 0, internal: 0, maxInternal: 100, color: '#3550db', faculty: '' });
 export default function AcademicSubjects() {
   const { data, update } = useWorkspace();
   const [draft, setDraft] = useState<StudentSubject>(fresh);
@@ -30,6 +31,7 @@ export default function AcademicSubjects() {
     if (editing === id) { setEditing(null); setDraft(fresh()); }
   };
   return <div>
+    <MarksImport />
     <p className="mb-4 text-sm text-slate-500">Manage current subjects for attendance, scheduling and planning. Import them into a semester from the Year records tab.</p>
     <div className="grid gap-4 xl:grid-cols-2">
       <Card>

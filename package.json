@@ -4,24 +4,29 @@
     "version": "0.1.0",
     "type": "module",
     "scripts": {
-        "dev": "vite",
+        "dev": "node scripts/dev.mjs",
+        "web": "vite",
+        "start": "vite build && node backend/server.js",
         "build": "vite build",
         "typecheck": "tsc --noEmit",
-        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs",
+        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs tests/classroom.test.mjs",
         "preview": "vite preview",
         "backend:dev": "node --watch backend/server.js",
         "backend:start": "node backend/server.js"
     },
     "dependencies": {
+        "@tesseract.js-data/eng": "^1.0.0",
         "dotenv": "^16.4.5",
         "express": "^4.21.2",
         "framer-motion": "^11.3.0",
         "lucide-react": "^0.427.0",
+        "nodemailer": "^6.10.1",
         "pdfjs-dist": "^6.5.438",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "react-router-dom": "^6.26.0",
-        "recharts": "^2.12.7"
+        "recharts": "^2.12.7",
+        "tesseract.js": "^5.1.1"
     },
     "devDependencies": {
         "@types/react": "^18.3.3",

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useStore } from './store';
+import ClassSync from './components/ClassSync';
 import { WorkspaceProvider, useWorkspace } from './workspace';
 import Layout from './components/Layout';
 import Login from './pages/Login';
@@ -15,6 +16,9 @@ import Settings from './pages/Settings';
 import Planner from './pages/Planner';
 import Notifications from './pages/Notifications';
 import Activities from './pages/Activities';
+import Department from './pages/Department';
+import NoticeAlerts from './components/NoticeAlerts';
+import CloudSync from './components/CloudSync';
 
 function Home() {
   const { data } = useWorkspace();
@@ -40,6 +44,7 @@ function WorkspaceRoutes() {
       <Route path="notifications" element={<Notifications />} />
       <Route path="profile" element={<Navigate to="/settings" replace />} />
       <Route path="settings" element={<Settings />} />
+      <Route path="department" element={<Department />} />
       <Route path="messages" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
@@ -47,6 +52,6 @@ function WorkspaceRoutes() {
 }
 export default function App() {
   const { user } = useStore();
-  if (!user) return <Login />;
-  return <WorkspaceProvider key={user.email.toLowerCase()} email={user.email}><WorkspaceRoutes /></WorkspaceProvider>;
+  if (!user?.id || !localStorage.getItem('academia.token')) return <Login />;
+  return <CloudSync key={user.id} email={user.email}><WorkspaceProvider email={user.email}><WorkspaceRoutes /><ClassSync /><NoticeAlerts /></WorkspaceProvider></CloudSync>;
 }

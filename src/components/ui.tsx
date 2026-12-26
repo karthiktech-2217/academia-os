@@ -7,17 +7,21 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
+    <div className="hero mb-5">
+      <svg className="pointer-events-none absolute -right-6 -top-10 h-56 w-72 opacity-40" viewBox="0 0 280 220" aria-hidden="true">
+        {[30, 58, 86, 114, 142].map((r) => <circle key={r} cx="190" cy="90" r={r} fill="none" stroke="white" strokeOpacity=".35" />)}
+        <g className="orbit"><circle cx="276" cy="90" r="6" fill="#ffd166" /><circle cx="132" cy="90" r="4" fill="#5eead4" /></g>
+      </svg>
+      <div className="relative">
+        <h1 className="text-2xl font-bold md:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-white/80">{subtitle}</p>}
       </div>
-      {children}
+      <div className="relative">{children}</div>
     </div>
   );
 }
 
-export function Stat({ label, value, hint, icon: Icon, accent = '#8b5cf6' }: {
+export function Stat({ label, value, hint, icon: Icon, accent = '#3550db' }: {
   label: string; value: string; hint?: string; icon: LucideIcon; accent?: string;
 }) {
   return (
@@ -32,7 +36,7 @@ export function Stat({ label, value, hint, icon: Icon, accent = '#8b5cf6' }: {
   );
 }
 
-export function Progress({ value, color = '#8b5cf6' }: { value: number; color?: string }) {
+export function Progress({ value, color = '#3550db' }: { value: number; color?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
@@ -58,5 +62,5 @@ export function Empty({ text }: { text: string }) {
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{children}</h2>;
+  return <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">{children}</h2>;
 }

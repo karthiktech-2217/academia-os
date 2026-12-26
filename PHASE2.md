@@ -22,3 +22,19 @@
 
 ## Scope
 The existing login and storage are browser-local prototypes. A production multi-user service and institutional integrations require a separate backend design.
+
+## Phase 2 update
+- [x] Server accounts (scrypt-hashed passwords, expiring sessions) with student, faculty and HOD roles.
+- [x] Server-side workspace storage with cross-device sync and conflict detection.
+- [x] Per-student document library.
+- [x] Department page: opt-in attendance overview, CSV export, notices.
+
+Still open: email/push delivery, OCR, institutional integrations, official grade imports, a hosted database, HTTPS deployment and live Groq verification.
+This supersedes the earlier notes on browser-local sign-in and the shared library. Documents uploaded before accounts existed have no owner and are hidden.
+
+## Later additions
+- [x] OCR for PNG/JPG notes (English; scanned PDFs are not covered).
+- [x] Notice email when SMTP is configured; desktop alerts while the app is open.
+- [x] CSV marks import.
+
+Still open: background push, institutional integrations, hosted database and deployment. This replaces the earlier "still open" list.
