@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { GraduationCap, ClipboardList, CalendarDays, CalendarCheck, FileText, BookOpen, Target, Library } from 'lucide-react';
+import { NAV } from '../nav';
 import { Card, Empty, PageHeader, Progress, SectionTitle } from '../components/ui';
 import { useWorkspace, type Widget } from '../workspace';
 import { useStore } from '../store';
@@ -35,17 +37,19 @@ export default function Overview() {
     goals: { title: 'Study goals', to: '/planner', body: data.goals.length ? data.goals.map(g => <div key={g.id} className="py-1"><p>{g.title} · {minutes}/{g.targetMinutes} min</p><Progress value={100 * minutes / g.targetMinutes} /></div>) : <Empty text="Set a study goal in the planner." /> },
     materials: { title: 'Study library', to: '/copilot', body: <p>{materials === null ? 'Open the library to view your materials.' : materials + ' documents in the local library'}</p> },
   };
+  const widgetIcons = { performance: GraduationCap, deadlines: ClipboardList, classes: CalendarDays, attendance: CalendarCheck, exams: FileText, study: BookOpen, goals: Target, materials: Library };
   return <div>
     <PageHeader title={'Welcome, ' + (data.preferences.name || user?.name || 'student')} subtitle={[data.preferences.program, data.preferences.semester && 'Semester ' + data.preferences.semester].filter(Boolean).join(' · ') || 'Your academic workspace'}>
       <Link className="btn-ghost" to="/settings">Customize dashboard</Link>
     </PageHeader>
     {mode === 'sample' && <p className="mb-4 text-sm text-amber-500">Sample workspace</p>}
-    <div className="mb-4 flex flex-wrap gap-2">{data.preferences.quickActions.map(path => <Link key={path} className="btn-ghost capitalize" to={path}>{path.slice(1)}</Link>)}</div>
+    <div className="quick-actions">{data.preferences.quickActions.map(path => <Link key={path} className="btn-ghost capitalize" to={path}>{NAV.find(n => n.to === path)?.label || path.slice(1)}</Link>)}</div>
     {!data.subjects.length && <Card className="mb-4"><p className="mb-2">Start by adding your subjects and academic preferences.</p><Link className="btn" to="/academics">Add subjects</Link></Card>}
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="dashboard-grid">
       {data.preferences.widgets.filter(w => !data.preferences.hiddenWidgets.includes(w) && (w !== 'attendance' || data.preferences.attendanceAlerts)).map(w => {
         const item = widgets[w];
-        return <Card key={w}><SectionTitle>{item.title}</SectionTitle><div className="text-sm">{item.body}</div><Link className="mt-3 inline-block text-xs text-violet-500" to={item.to}>Open section →</Link></Card>;
+        const Icon = widgetIcons[w];
+        return <Card key={w} className="dashboard-widget"><div className="widget-heading"><span className="widget-icon"><Icon size={18} /></span><SectionTitle>{item.title}</SectionTitle></div><div className="widget-body">{item.body}</div><Link className="widget-link" to={item.to}>Open section →</Link></Card>;
       })}
     </div>
   </div>;

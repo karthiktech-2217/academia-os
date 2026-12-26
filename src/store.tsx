@@ -45,7 +45,7 @@ function usePersisted<T>(key: string, initial: T) {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = usePersisted<User | null>('academia.user', null);
-  const [theme, setTheme] = usePersisted<'dark' | 'light'>('academia.theme', 'dark');
+  const [theme, setTheme] = usePersisted<'dark' | 'light'>('academia.theme', 'light');
   const [submitted, setSubmitted] = usePersisted<string[]>('academia.submitted', DEFAULT_SUBMITTED);
   const [custom, setCustom] = usePersisted<Assignment[]>('academia.assignments', []);
   const [tasks, setTasks] = usePersisted<Task[]>('academia.tasks', [

@@ -1,140 +1,97 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, CheckCircle2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, Moon, Search, Sun, CheckCircle2, GraduationCap, Menu, X } from 'lucide-react';
 import { useStore } from '../store';
 import { NAV } from '../nav';
 import { useWorkspace } from '../workspace';
 import CommandPalette from './CommandPalette';
 
+const groups = [
+  { title: 'Workspace', paths: ['/overview', '/academics', '/attendance', '/timetable'] },
+  { title: 'Study', paths: ['/assignments', '/examinations', '/planner', '/copilot', '/analytics'] },
+  { title: 'Student life', paths: ['/placement', '/campus'] },
+  { title: 'Preferences', paths: ['/notifications', '/settings'] },
+];
+
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const { theme, toggleTheme, logout, toasts, user } = useStore();
   const { data, mode, storageError } = useWorkspace();
   const location = useLocation();
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen((o) => !o);
+        e.preventDefault(); setPaletteOpen(o => !o);
       }
+      if (e.key === 'Escape') setMobileOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-
+  useEffect(() => { setMobileOpen(false); }, [location.pathname]);
+  const navigation = (compact: boolean) => groups.map(group => (
+    <div className="nav-group" key={group.title}>
+      {!compact && <p className="nav-heading">{group.title}</p>}
+      {group.paths.map(to => NAV.find(n => n.to === to)).filter(n => !!n).map(item => (
+        <NavLink key={item.to} to={item.to} title={compact ? item.label : undefined}
+          className={({ isActive }) => 'nav-item' + (isActive || (location.pathname === '/' && item.to === '/overview') ? ' is-current' : '')}>
+          <item.icon size={19} strokeWidth={1.8} className="shrink-0" />
+          {!compact && <span>{item.label}</span>}
+        </NavLink>
+      ))}
+    </div>
+  ));
   return (
-    <div className="flex min-h-screen">
-      <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white/60 backdrop-blur-xl transition-all duration-300 dark:border-white/10 dark:bg-white/[0.02] md:flex ${collapsed ? 'w-[72px]' : 'w-64'}`}
-      >
-        <div className="flex items-center gap-3 px-4 py-5">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 font-bold text-white shadow-lg shadow-violet-600/30">A</div>
-          {!collapsed && (
-            <div className="leading-tight">
-              <p className="text-sm font-semibold tracking-wide">ACADEMIA OS</p>
-              <p className="text-[11px] text-slate-500">Student workspace</p>
-            </div>
-          )}
-        </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-4">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              title={collapsed ? item.label : undefined}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                  isActive
-                    ? 'bg-gradient-to-r from-violet-600/20 to-blue-600/10 text-violet-600 dark:text-violet-300'
-                    : 'text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-white/5'
-                }`
-              }
-            >
-              <item.icon size={18} className="shrink-0" />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </NavLink>
-          ))}
-        </nav>
-        <button onClick={() => setCollapsed((c) => !c)} className="btn-ghost m-3" aria-label="Toggle sidebar">
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          {!collapsed && 'Collapse'}
+    <div className={'app-shell' + (collapsed ? ' sidebar-collapsed' : '')}>
+      <aside className="workspace-sidebar">
+        <Link to="/overview" className="brand" aria-label="Academia OS overview">
+          <span className="brand-mark"><GraduationCap size={22} strokeWidth={2} /></span>
+          {!collapsed && <span className="brand-name"><strong>Academia OS</strong><small>Student workspace</small></span>}
+        </Link>
+        <nav className="sidebar-navigation" aria-label="Main navigation">{navigation(collapsed)}</nav>
+        <button onClick={() => setCollapsed(c => !c)} className="collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          {collapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+          {!collapsed && <span>Collapse sidebar</span>}
         </button>
       </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-100/80 px-4 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#0b1020]/80 md:px-8">
-          <button onClick={() => setPaletteOpen(true)} className="btn-ghost min-w-0 flex-1 justify-start md:max-w-sm">
-            <Search size={15} />
-            <span className="truncate text-slate-500">Search or jump to...</span>
-            <kbd className="ml-auto hidden rounded bg-slate-200 px-1.5 py-0.5 text-[10px] dark:bg-white/10 sm:inline">Ctrl K</kbd>
+      <div className="workspace-content">
+        <header className="workspace-bar">
+          <button className="icon-button mobile-menu-button" onClick={() => setMobileOpen(o => !o)} aria-label="Toggle navigation" aria-expanded={mobileOpen}>
+            {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
-          <div className="flex items-center gap-2">
-            <button onClick={toggleTheme} className="btn-ghost !px-2.5" aria-label="Toggle theme">
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          <button onClick={() => setPaletteOpen(true)} className="search-trigger">
+            <Search size={17} /><span>Search or jump to...</span><kbd>Ctrl K</kbd>
+          </button>
+          <div className="bar-actions">
+            <button onClick={toggleTheme} className="icon-button" aria-label="Toggle theme">
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium">{data.preferences.name || user?.name}</p>
-              <p className="text-[11px] text-slate-500">{user?.role}</p>
+            <div className="profile-summary">
+              <span className="profile-avatar" aria-hidden="true">{(data.preferences.name || user?.name || 'S').charAt(0).toUpperCase()}</span>
+              <span className="profile-label"><strong>{data.preferences.name || user?.name}</strong><small>{user?.role}</small></span>
             </div>
-            <button onClick={logout} className="btn-ghost !px-2.5" aria-label="Log out">
-              <LogOut size={16} />
-            </button>
+            <button onClick={logout} className="icon-button" aria-label="Log out"><LogOut size={18} /></button>
           </div>
         </header>
-
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 py-2 dark:border-white/10 md:hidden">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) =>
-                `chip whitespace-nowrap ${isActive ? 'bg-violet-600 text-white' : 'bg-slate-200/70 text-slate-600 dark:bg-white/5 dark:text-slate-300'}`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <main className="flex-1 p-4 md:p-8">
-          {storageError && <p role="alert" className="mb-3 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">Changes cannot be saved. Browser storage may be unavailable or contain an unreadable workspace. Existing stored data has been left untouched.</p>}
-          {mode === 'sample' && <p className="mb-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-600">Sample workspace · Change back in Student Settings.</p>}
+        {mobileOpen && <nav className="mobile-navigation" aria-label="Mobile navigation">{navigation(false)}</nav>}
+        <main className={'workspace-main page-' + (location.pathname.split('/')[1] || 'overview')}>
+          {storageError && <p role="alert" className="notice-danger">Changes cannot be saved. Browser storage may be unavailable or contain an unreadable workspace. Existing stored data has been left untouched.</p>}
+          {mode === 'sample' && <p className="notice-warning">Sample workspace · Change back in Student Settings.</p>}
           <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-            >
+            <motion.div key={location.pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
               <Outlet />
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
-
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex flex-col gap-2">
-        <AnimatePresence>
-          {toasts.map((t) => (
-            <motion.div
-              key={t.id}
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 40 }}
-              className="glass flex items-center gap-2 px-4 py-3 text-sm"
-            >
-              <CheckCircle2 size={16} className="text-emerald-500" />
-              {t.message}
-            </motion.div>
-          ))}
-        </AnimatePresence>
+      <div className="toast-stack" aria-live="polite">
+        <AnimatePresence>{toasts.map(t => <motion.div key={t.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="toast-item">
+          <CheckCircle2 size={17} />{t.message}
+        </motion.div>)}</AnimatePresence>
       </div>
     </div>
   );

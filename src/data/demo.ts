@@ -1,3 +1,4 @@
+import palette from '../theme-palette.json';
 // DEMO DATA ONLY. Not real institutional records.
 // Replace with API calls in Phase 2.
 
@@ -46,12 +47,12 @@ export const STUDENT = {
 };
 
 export const SUBJECTS: Subject[] = [
-  { id: 'CS501', name: 'Data Structures & Algorithms', credits: 4, grade: 'A+', attended: 34, total: 40, internal: 43, maxInternal: 50, color: '#8b5cf6', faculty: 'Dr. R. Menon' },
-  { id: 'CS502', name: 'Database Systems', credits: 4, grade: 'A', attended: 31, total: 40, internal: 40, maxInternal: 50, color: '#3b82f6', faculty: 'Prof. S. Iyer' },
-  { id: 'CS503', name: 'Operating Systems', credits: 3, grade: 'B+', attended: 26, total: 36, internal: 33, maxInternal: 50, color: '#06b6d4', faculty: 'Dr. K. Rao' },
-  { id: 'CS504', name: 'Computer Networks', credits: 3, grade: 'B', attended: 22, total: 36, internal: 29, maxInternal: 50, color: '#f59e0b', faculty: 'Prof. A. Nair' },
-  { id: 'MA501', name: 'Probability & Statistics', credits: 3, grade: 'A', attended: 35, total: 40, internal: 41, maxInternal: 50, color: '#10b981', faculty: 'Dr. P. Gupta' },
-  { id: 'CS505', name: 'Web Engineering Lab', credits: 2, grade: 'O', attended: 12, total: 14, internal: 46, maxInternal: 50, color: '#ec4899', faculty: 'Ms. L. Joseph' },
+  { id: 'CS501', name: 'Data Structures & Algorithms', credits: 4, grade: 'A+', attended: 34, total: 40, internal: 43, maxInternal: 50, color: palette["primary"], faculty: 'Dr. R. Menon' },
+  { id: 'CS502', name: 'Database Systems', credits: 4, grade: 'A', attended: 31, total: 40, internal: 40, maxInternal: 50, color: palette["primary-hover"], faculty: 'Prof. S. Iyer' },
+  { id: 'CS503', name: 'Operating Systems', credits: 3, grade: 'B+', attended: 26, total: 36, internal: 33, maxInternal: 50, color: palette["sidebar"], faculty: 'Dr. K. Rao' },
+  { id: 'CS504', name: 'Computer Networks', credits: 3, grade: 'B', attended: 22, total: 36, internal: 29, maxInternal: 50, color: palette["accent"], faculty: 'Prof. A. Nair' },
+  { id: 'MA501', name: 'Probability & Statistics', credits: 3, grade: 'A', attended: 35, total: 40, internal: 41, maxInternal: 50, color: palette["success"], faculty: 'Dr. P. Gupta' },
+  { id: 'CS505', name: 'Web Engineering Lab', credits: 2, grade: 'O', attended: 12, total: 14, internal: 46, maxInternal: 50, color: palette["danger"], faculty: 'Ms. L. Joseph' },
 ];
 
 export const PAST_SEMESTERS = [

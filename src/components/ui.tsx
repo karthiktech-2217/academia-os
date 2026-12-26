@@ -7,7 +7,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="page-heading mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
@@ -17,7 +17,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function Stat({ label, value, hint, icon: Icon, accent = '#8b5cf6' }: {
+export function Stat({ label, value, hint, icon: Icon, accent = 'var(--color-primary)' }: {
   label: string; value: string; hint?: string; icon: LucideIcon; accent?: string;
 }) {
   return (
@@ -32,10 +32,10 @@ export function Stat({ label, value, hint, icon: Icon, accent = '#8b5cf6' }: {
   );
 }
 
-export function Progress({ value, color = '#8b5cf6' }: { value: number; color?: string }) {
+export function Progress({ value, color = 'var(--color-primary)' }: { value: number; color?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+    <div role="progressbar" aria-label="Progress" aria-valuenow={v} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
       <div className="h-full rounded-full transition-all duration-700" style={{ width: `${v}%`, background: color }} />
     </div>
   );
@@ -43,7 +43,7 @@ export function Progress({ value, color = '#8b5cf6' }: { value: number; color?: 
 
 export function DemoBadge() {
   return (
-    <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-amber-500">
+    <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-900">
       Demo data
     </span>
   );
@@ -51,12 +51,12 @@ export function DemoBadge() {
 
 export function Empty({ text }: { text: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+    <div className="empty-state">
       {text}
     </div>
   );
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{children}</h2>;
+  return <h2 className="section-title">{children}</h2>;
 }

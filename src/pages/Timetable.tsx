@@ -22,7 +22,7 @@ export default function Timetable() {
     update(p => ({ ...p, classes: draft.id ? p.classes.map(s => s.id === draft.id ? slot : s) : [...p.classes, slot] }));
     setDraft(fresh(data.subjects[0]?.id || '')); setError('');
   };
-  const renderSlot = (slot: ClassSlot) => <div key={slot.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-100 p-3 dark:bg-white/5">
+  const renderSlot = (slot: ClassSlot) => <div key={slot.id} className="schedule-slot flex items-center justify-between gap-2">
     <div><p className="font-medium">{slot.kind === 'class' ? data.subjects.find(s => s.id === slot.subjectId)?.name || slot.subjectId : slot.kind}</p>
       <p className="text-xs text-slate-500">{slot.start}–{slot.end} · {slot.room || 'No room'} · every {slot.everyWeeks} week(s)</p></div>
     <button className="btn-ghost" onClick={() => { setDraft(slot); setError(''); }}>Edit</button>
@@ -43,12 +43,12 @@ export default function Timetable() {
           {!data.classes.some(s => occursOn(s, chosenDate)) && <Empty text="No slots on this date." />}
         </div> : view === 'calendar' ? <div>
           <div className="mb-3 flex justify-between"><button className="btn-ghost" onClick={() => shiftWeek(-1)}>Previous week</button><button className="btn-ghost" onClick={() => shiftWeek(1)}>Next week</button></div>
-          {week.map(d => <div key={localDate(d)} className="mb-3 space-y-2"><SectionTitle>{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</SectionTitle>
+          {week.map(d => <div key={localDate(d)} className="schedule-day mb-3 space-y-2"><SectionTitle>{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</SectionTitle>
             {data.classes.filter(s => occursOn(s, d)).sort((a, b) => a.start.localeCompare(b.start)).map(renderSlot)}
           </div>)}
         </div> : DAYS.map(day => {
           const slots = data.classes.filter(s => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
-          return <div key={day} className="mb-4 space-y-2"><SectionTitle>{day}</SectionTitle>
+          return <div key={day} className="schedule-day mb-4 space-y-2"><SectionTitle>{day}</SectionTitle>
             {slots.map(renderSlot)}
           </div>;
         })}

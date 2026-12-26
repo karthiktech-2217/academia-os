@@ -25,12 +25,13 @@ export default function Assignments() {
     <PageHeader title="Assignments" subtitle="Track deadlines, priorities and subtasks." />
     <div className="grid gap-4 xl:grid-cols-3">
       <Card className="xl:col-span-2">
+        <h2 className="section-title">Assignment list</h2>
         <div className="mb-4 flex gap-2">
           <input className="input" placeholder="Search assignments" value={query} onChange={e => setQuery(e.target.value)} />
           <select className="input !w-auto" value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All</option><option value="pending">Pending</option><option value="done">Completed</option></select>
         </div>
         {!rows.length && <Empty text="No matching assignments." />}
-        {rows.map(a => <div key={a.id} className="border-t border-slate-200 py-3 dark:border-white/10">
+        {rows.map(a => <div key={a.id} className="record-row border-t border-slate-200 py-3 dark:border-white/10">
           <div className="flex items-center gap-3">
             <input type="checkbox" aria-label={'Complete ' + a.title} checked={a.done} onChange={e => update(p => ({ ...p, assignments: p.assignments.map(x => x.id === a.id ? { ...x, done: e.target.checked } : x) }))} />
             <div className="flex-1"><p className={a.done ? 'line-through' : 'font-medium'}>{a.title}</p><p className="text-xs text-slate-500">{a.subjectId} · {formatDate(a.due)} · {a.priority} · {a.weight}%</p></div>

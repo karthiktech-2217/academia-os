@@ -1,9 +1,10 @@
+import palette from '../theme-palette.json';
 import { useState, type FormEvent } from 'react';
 import { Card, Empty, SectionTitle } from '../components/ui';
 import { Field, NumberField } from '../components/fields';
 import { uid, useWorkspace, type StudentSubject } from '../workspace';
 
-const fresh = (): StudentSubject => ({ id: '', name: '', credits: 3, grade: '', attended: 0, total: 0, internal: 0, maxInternal: 100, color: '#8b5cf6', faculty: '' });
+const fresh = (): StudentSubject => ({ id: '', name: '', credits: 3, grade: '', attended: 0, total: 0, internal: 0, maxInternal: 100, color: palette["primary"], faculty: '' });
 export default function AcademicSubjects() {
   const { data, update } = useWorkspace();
   const [draft, setDraft] = useState<StudentSubject>(fresh);

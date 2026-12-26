@@ -18,7 +18,7 @@ export default function Login() {
   };
 
   return (
-    <div className="relative grid min-h-screen place-items-center overflow-hidden p-4">
+    <div className="login-screen relative grid min-h-screen place-items-center overflow-hidden p-4">
       <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-violet-600/30 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-blue-600/30 blur-3xl" />
       <motion.form

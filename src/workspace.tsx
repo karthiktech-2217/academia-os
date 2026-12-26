@@ -55,7 +55,7 @@ function blank(): Workspace {
       name: '', institution: '', program: '', semester: '', academicYear: '', termStart: '', termEnd: '',
       programCredits: 0, gradePoints: { ...GRADE_POINTS }, gradeBoundaries: { O: 90, 'A+': 85, A: 80, 'B+': 70, B: 60, C: 50, P: 40, F: 0 }, attendanceTarget: 75, internalWeight: 50,
       assessmentTypes: ['Internal', 'External'], widgets: [...WIDGETS], hiddenWidgets: [], defaultPage: '/',
-      quickActions: ['/assignments', '/planner', '/copilot'], accent: 'violet', density: 'comfortable', reminders: true, attendanceAlerts: true, reminderDays: 3,
+      quickActions: ['/assignments', '/planner', '/copilot'], accent: 'teal', density: 'comfortable', reminders: true, attendanceAlerts: true, reminderDays: 3,
       dailyMinutes: 60, sessionMinutes: 25, breakMinutes: 5, studyDays: [...DAYS.slice(0, 5)], availableHours: 2,
       explanation: 'beginner',
     },

@@ -25,7 +25,7 @@ export default function Transcript() {
   }));
   return <div>
     <Card className="mb-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="academic-summary grid gap-3 sm:grid-cols-3">
         <div><p className="text-xs text-slate-500">Latest semester</p><p className="text-xl font-semibold">{latest ? 'Sem ' + latest.semester : 'No records'}</p></div>
         <div><p className="text-xs text-slate-500">SGPA · latest semester</p><p className="text-xl font-semibold">{display(latest?.sgpa ?? null)}</p></div>
         <div><p className="text-xs text-slate-500">CGPA · {latestYear ? 'Year ' + latestYear : 'yearly'}</p><p className="text-xl font-semibold">{display(latestYear ? years[latestYear - 1].cgpa : null)}</p></div>
@@ -95,7 +95,7 @@ function SemesterPanel({ semester, transcript, subjects, average, maxGpa, update
   };
   return <section className="border-t border-slate-200 py-3 dark:border-white/10">
     <details open={semester === 1 || rows.length > 0 || transcript.results.some(r => r.semester === semester) ? true : undefined}>
-      <summary className="cursor-pointer font-semibold">Semester {semester} · SGPA {display(average.sgpa)}</summary>
+      <summary className="semester-summary cursor-pointer font-semibold">Semester {semester} · SGPA {display(average.sgpa)}</summary>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="btn-ghost" onClick={() => { setRow(fresh(semester)); setError(''); }}>Add subject</button>
         {subjects.some(s => !rows.some(r => r.code === s.id)) && <button className="btn-ghost" onClick={() => {

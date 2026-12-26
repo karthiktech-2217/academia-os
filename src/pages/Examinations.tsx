@@ -22,7 +22,7 @@ export default function Examinations() {
       <Card>
         <SectionTitle>Exam schedule</SectionTitle>
         {!data.exams.length && <Empty text="Add an exam to track your preparation." />}
-        {[...data.exams].sort((a, b) => a.date.localeCompare(b.date)).map(exam => <div key={exam.id} className="border-t border-slate-200 py-3 dark:border-white/10">
+        {[...data.exams].sort((a, b) => a.date.localeCompare(b.date)).map(exam => <div key={exam.id} className="record-row border-t border-slate-200 py-3 dark:border-white/10">
           <div className="flex items-center justify-between gap-2"><div><p className="font-medium">{exam.title}</p>
             <p className="text-xs text-slate-500">{data.subjects.find(s => s.id === exam.subjectId)?.name} · {formatDate(exam.date)} {exam.time} · {exam.hall || 'Location not set'}</p></div>
             <button className="btn-ghost" onClick={() => setDraft(exam)}>Edit</button>

@@ -163,6 +163,7 @@ export default function Copilot() {
     <div>
       <PageHeader title="AI Study Copilot" subtitle="Answers use your academic context and uploaded study materials" />
 
+      <div className="copilot-layout">
       <Card className="mb-5">
         <div id="study-library" />
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -222,7 +223,8 @@ export default function Copilot() {
         <p className="mt-3 text-[11px] text-slate-500">Select a document to ask about it. Excerpts are sent to Groq for answers. Summarizing long documents may use multiple AI requests. Avoid confidential student records.</p>
       </Card>
 
-      <Card className="flex h-[58vh] flex-col !p-0">
+      <Card className="copilot-chat flex h-[58vh] flex-col !p-0">
+        <div className="chat-header"><h2 className="section-title">Study conversation</h2></div>
         <label className="px-4 pt-3 text-xs text-slate-500">Academic context
           <select className="input mt-1" value={contextSubject} onChange={e => setContextSubject(e.target.value)}>
             <option value="">All subjects</option>{workspace.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -259,6 +261,7 @@ export default function Copilot() {
           <button type="submit" className="btn !px-4" disabled={busy || !input.trim()} aria-label="Send"><Send size={15} /></button>
         </form>
       </Card>
+      </div>
     </div>
   );
 }

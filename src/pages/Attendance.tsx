@@ -15,13 +15,14 @@ export default function Attendance() {
   const plan = subject && attendancePlan(subject.attended, subject.total, target, remaining);
   return <div>
     <PageHeader title="Attendance" subtitle="Record classes and plan toward your own attendance targets." />
-    {!subject ? <Empty text="Add subjects in My Academics to track attendance." /> : <div className="grid gap-4 lg:grid-cols-2">
+    {!subject ? <Empty text="Add subjects in My Academics to track attendance." /> : <div className="attendance-grid grid gap-4 lg:grid-cols-2">
       {data.subjects.map(s => {
         const pct = attendancePct(s.attended, s.total), required = s.attendanceTarget ?? data.preferences.attendanceTarget;
-        return <Card key={s.id}>
+        return <Card key={s.id} className="attendance-subject">
           <SectionTitle>{s.name}</SectionTitle>
           <p className="text-sm">{s.attended} / {s.total} classes · {s.total ? pct.toFixed(1) + '%' : 'No classes recorded'}</p>
-          <div className="my-3"><Progress value={pct} color={s.total && pct < required ? '#f43f5e' : s.color} /></div>
+          <p className="attendance-status">{!s.total ? 'No records' : pct >= required ? 'On target' : 'Below target'}</p>
+          <div className="my-3"><Progress value={pct} color={s.total && pct < required ? 'var(--color-danger)' : s.color} /></div>
           <NumberField label="Attendance target (%)" min={1} value={required} onChange={n => update(p => ({ ...p, subjects: p.subjects.map(x => x.id === s.id ? { ...x, attendanceTarget: n } : x) }))} />
           <button className="mt-3 text-sm text-violet-500" onClick={() => setSubjectId(s.id)}>Use in calculator</button>
         </Card>;

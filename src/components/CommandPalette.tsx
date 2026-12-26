@@ -20,8 +20,8 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   };
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm">
-      <div onClick={(e) => e.stopPropagation()} className="glass w-full max-w-lg overflow-hidden !p-0">
+    <div onClick={onClose} className="fixed inset-0 z-50 flex items-start justify-center bg-black/35 p-4 pt-[15vh]">
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Jump to a section" className="command-dialog glass w-full max-w-lg overflow-hidden !p-0">
         <input
           autoFocus
           value={query}
