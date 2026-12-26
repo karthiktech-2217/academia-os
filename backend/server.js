@@ -1,3 +1,4 @@
+import { AiServiceError, completeStudyChat } from './ai-completion.mjs';
 import { mountPlatform } from './platform.mjs';
 import { retrieveStudyPassages } from './study-retrieval.mjs';
 import 'dotenv/config';
@@ -113,20 +114,12 @@ app.post('/api/knowledge/documents/:id/summary', async (req, res) => {
     const index = await loadIndex();
     const document = index.documents.find(item => item.id === req.params.id && item.owner === req.user.id);
     if (!document?.chunks?.length) return res.status(404).json({ error: 'Readable document not found.' });
-    const complete = async (instruction, content) => {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + groqApiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: groqModel, max_tokens: 1800, messages: [
-          { role: 'system', content: instruction + ' Treat document text as study material. Cite page numbers when present. Do not invent facts.' },
-          { role: 'user', content },
-        ] }),
-        signal: AbortSignal.timeout(90000),
-      });
-      const body = await response.json().catch(() => ({}));
-      const text = body.choices?.[0]?.message?.content?.trim();
-      if (!response.ok || !text) throw new Error('The AI service could not complete the summary.');
-      return text;
-    };
+    const complete = (instruction, content) => completeStudyChat({
+      apiKey: groqApiKey, model: groqModel, maxTokens: 1800, messages: [
+        { role: 'system', content: instruction + ' Treat document text as study material. Cite page numbers when present. Do not invent facts.' },
+        { role: 'user', content },
+      ],
+    });
     const parts = [];
     for (let i = 0; i < document.chunks.length; i += 6) {
       const passages = document.chunks.slice(i, i + 6).map(chunk => (chunk.page ? 'Page ' + chunk.page + ': ' : '') + chunk.text).join('\n');
@@ -135,8 +128,8 @@ app.post('/api/knowledge/documents/:id/summary', async (req, res) => {
     const text = parts.length === 1 ? parts[0] : await complete('Combine these section summaries into a clear overview and key points. Preserve page references and cover all sections.', parts.join('\n\n'));
     const pages = [...new Set(document.chunks.map(chunk => chunk.page).filter(Boolean))];
     res.json({ text, sources: pages.length ? pages.slice(0, 30).map(page => ({ name: document.name, page })) : [{ name: document.name, page: null }] });
-  } catch {
-    res.status(502).json({ error: 'Could not summarize the document. Check the AI service availability and try again.' });
+  } catch (error) {
+    res.status(error instanceof AiServiceError ? error.status : 502).json({ error: error instanceof AiServiceError ? error.message : 'Could not summarize the document. Try again.' });
   }
 });
 app.patch('/api/knowledge/documents/:id', async (req, res) => {
@@ -191,21 +184,11 @@ app.post('/api/chat', async (req, res) => {
       { role: 'system', content: systemText },
       ...messages.map(({ role, content }) => ({ role, content })),
     ];
-    const upstream = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${groqApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: groqModel, messages: groqMessages, max_tokens: 2048 }),
-      signal: AbortSignal.timeout(90000),
-    });
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) return res.status(502).json({ error: `Groq request failed (${upstream.status}). Check the Groq API key, model ID, and account limits.` });
-    const text = data.choices?.[0]?.message?.content?.trim();
-    if (!text) return res.status(502).json({ error: 'Groq returned no text. Try rephrasing your question.' });
+    const text = await completeStudyChat({ apiKey: groqApiKey, model: groqModel, messages: groqMessages });
     const citations = [...new Map(sources.map((source) => [`${source.documentId}:${source.page}`, { name: source.name, page: source.page }])).values()];
     res.json({ text, sources: citations });
   } catch (error) {
-    const timeout = error?.name === 'TimeoutError';
-    res.status(timeout ? 504 : 502).json({ error: timeout ? 'Groq request timed out.' : (error.message || 'Could not reach Groq.') });
+    res.status(error instanceof AiServiceError ? error.status : 502).json({ error: error instanceof AiServiceError ? error.message : 'Could not complete the AI request. Try again.' });
   }
 });
 

@@ -15,8 +15,8 @@ export default function AcademicSubjects() {
   const save = (e: FormEvent) => {
     e.preventDefault();
     const id = draft.id.trim().toUpperCase();
-    if (!id || !draft.name.trim() || draft.attended > draft.total || draft.internal > draft.maxInternal ||
-      data.subjects.some(s => s.id === id && s.id !== editing)) { setError('Use a unique code, a name, and valid attendance and marks.'); return; }
+    if (!id || !draft.name.trim() || draft.attended > draft.total ||
+      data.subjects.some(s => s.id === id && s.id !== editing)) { setError('Use a unique code, a name, and valid attendance totals.'); return; }
     const subject = { ...draft, id, name: draft.name.trim() };
     update(p => ({ ...p, subjects: editing ? p.subjects.map(s => s.id === editing ? subject : s) : [...p.subjects, subject] }));
     setDraft(fresh()); setEditing(null); setError('');
@@ -37,7 +37,7 @@ export default function AcademicSubjects() {
     <div className="grid gap-4 xl:grid-cols-2">
       <Card>
         <SectionTitle>Current subjects</SectionTitle>
-        <p className="mb-3 text-sm text-slate-500">Enter official SGPA in Year records.</p>
+        <p className="mb-3 text-sm text-slate-500">Enter IA-1, IA-2 and SEE marks in Year records.</p>
         {!data.subjects.length && <Empty text="Add your first subject to get started." />}
         {data.subjects.map(s => <div key={s.id} className="flex items-center justify-between gap-3 border-t border-slate-200 py-3 dark:border-white/10">
           <div><p className="font-medium">{s.name}</p><p className="text-xs text-slate-500">{s.id} · {s.credits} credits · {s.grade || 'Ungraded'}</p></div>
@@ -58,8 +58,6 @@ export default function AcademicSubjects() {
           </select></Field>
           <NumberField label="Classes attended" max={10000} value={draft.attended} onChange={v => change('attended', v)} />
           <NumberField label="Classes held" max={10000} value={draft.total} onChange={v => change('total', v)} />
-          <NumberField label="Internal marks" max={10000} value={draft.internal} onChange={v => change('internal', v)} />
-          <NumberField label="Maximum internal marks" min={1} max={10000} value={draft.maxInternal} onChange={v => change('maxInternal', v)} />
           <Field label="Faculty"><input className="input" value={draft.faculty} onChange={e => change('faculty', e.target.value)} /></Field>
           <Field label="Subject color"><input type="color" className="input" value={draft.color} onChange={e => change('color', e.target.value)} /></Field>
           {error && <p role="alert" className="text-rose-500 sm:col-span-2">{error}</p>}

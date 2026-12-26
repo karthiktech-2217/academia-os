@@ -21,7 +21,7 @@ export default function Settings() {
 }
 function PreferencesForm() {
   const { data, update } = useWorkspace();
-  const { toast } = useStore();
+  const { toast, theme, toggleTheme } = useStore();
   const [draft, setDraft] = useState<Preferences>(data.preferences);
   const [grades, setGrades] = useState(Object.entries(draft.gradePoints).map(([name, points]) => name + '=' + points).join(', '));
   const [boundaries, setBoundaries] = useState(Object.entries(draft.gradeBoundaries).map(([name, percent]) => name + '=' + percent).join(', '));
@@ -89,7 +89,15 @@ function PreferencesForm() {
         <button type="button" className="btn-ghost" disabled={i === 0} onClick={() => move(widget, -1)} aria-label={'Move ' + widget + ' up'}>↑</button>
         <button type="button" className="btn-ghost" disabled={i === WIDGETS.length - 1} onClick={() => move(widget, 1)} aria-label={'Move ' + widget + ' down'}>↓</button>
       </div>)}
-      <p className="mt-2 text-xs text-slate-500">Use the header button to switch light and dark themes.</p>
+      <div className="mt-4">
+        <p className="mb-2 text-sm font-medium">Theme</p>
+        <div className="flex gap-2" role="group" aria-label="Theme">
+          {(['light', 'dark'] as const).map(t => <button key={t} type="button" aria-pressed={theme === t}
+            className={theme === t ? 'btn' : 'btn-ghost'} onClick={() => { if (theme !== t) toggleTheme(); }}>
+            {t === 'light' ? 'Light' : 'Dark'}
+          </button>)}
+        </div>
+      </div>
       <p className="my-3 text-sm">Dashboard quick actions</p>
       <div className="flex flex-wrap gap-3">{QUICK_ACTIONS.map(path => <label key={path} className="flex gap-1">
         <input type="checkbox" checked={draft.quickActions.includes(path)} onChange={e => change('quickActions', e.target.checked ? [...draft.quickActions, path] : draft.quickActions.filter(p => p !== path))} />{path.slice(1)}

@@ -9,7 +9,7 @@
         "start": "vite build && node backend/server.js",
         "build": "vite build",
         "typecheck": "tsc --noEmit",
-        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs tests/classroom.test.mjs",
+        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs backend/ai-completion.test.mjs tests/classroom.test.mjs",
         "preview": "vite preview",
         "backend:dev": "node --watch backend/server.js",
         "backend:start": "node backend/server.js"

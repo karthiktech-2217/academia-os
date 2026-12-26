@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Bot, FileText, Loader2, Send, Sparkles, Trash2, Upload, User as UserIcon } from 'lucide-react';
 import { useStore } from '../store';
 import { attendancePct, daysUntil } from '../lib/calc';
-import { latestTranscript } from '../lib/transcript';
+import { latestTranscript, latestMarkedSemester, subjectMarkPercent } from '../lib/transcript';
+import { copilotFetch, readCopilotJson, clipUtf8 } from '../lib/copilot-client';
 import { useWorkspace, type Workspace } from '../workspace';
 import { Card, PageHeader } from '../components/ui';
 
@@ -20,8 +21,9 @@ const SUGGESTIONS = [
 function buildContext(data: Workspace, subjectId: string): string {
   const marks = latestTranscript(data.transcript, data.semesters);
   const subjects = subjectId ? data.subjects.filter(s => s.id === subjectId) : data.subjects;
+  const latest = latestMarkedSemester(data.transcript, data.semesters);
   const subjectLines = subjects.map((s) =>
-    `- ${s.id} ${s.name}: grade ${s.grade}, ${s.credits} credits, internal ${s.internal}/${s.maxInternal}, attendance ${s.attended}/${s.total} (${attendancePct(s.attended, s.total).toFixed(1)}%)`,
+    `- ${s.id} ${s.name}: grade ${s.grade}, ${s.credits} credits, attendance ${s.attended}/${s.total} (${attendancePct(s.attended, s.total).toFixed(1)}%)`,
   ).join('\n');
   const pending = data.assignments.filter((a) => !a.done && (!subjectId || a.subjectId === subjectId))
     .map((a) => `- ${a.title} (${a.subjectId}), due ${a.due}, weight ${a.weight}%, about ${Math.ceil(daysUntil(a.due))} days left`)
@@ -35,17 +37,27 @@ function buildContext(data: Workspace, subjectId: string): string {
     'Recorded yearly CGPA: ' + (marks?.yearCgpa ?? 'not entered'),
     'Upcoming exams: ' + data.exams.filter(e => !subjectId || e.subjectId === subjectId).map(e => e.title + ' ' + e.date + ' (' + e.subjectId + ')').join('; '),
     'Study goals: ' + data.goals.map(g => g.title + ' ' + g.targetMinutes + ' minutes').join('; '),
+    'Latest marked semester: ' + (latest?.semester ?? 'not recorded'),
+    ...(latest?.rows.filter(r => !subjectId || r.code.toUpperCase() === subjectId.toUpperCase()).map(r =>
+      r.code + ' ' + r.subject + ': IA-1 ' + (r.ia1 ?? '—') + '/' + r.ia1Max + ', IA-2 ' + (r.ia2 ?? '—') + '/' + r.ia2Max +
+      ', SEE ' + (r.see ?? '—') + '/' + r.seeMax + ', combined ' + (subjectMarkPercent(r, data.preferences.internalWeight)?.toFixed(1) ?? 'incomplete') + '%') ?? []),
     'Subjects:', subjectLines, 'Pending assignments:', pending || '- none',
-  ].join('\n');
+  ].join('\n').slice(0, 12000);
 }
 
 async function askCopilot(history: Msg[], systemText: string, documentId: string | null): Promise<ChatResponse> {
-  const messages = history.map(({ role, text }) => ({ role, content: text }));
-  const response = await fetch('/api/chat', {
+  const messages = [];
+  let remaining = 28000;
+  for (const { role, text } of [...history].reverse().slice(0, 20)) {
+    if (remaining <= 0) break;
+    const content = clipUtf8(text, Math.min(8000, remaining));
+    messages.unshift({ role, content }); remaining -= new TextEncoder().encode(content).length;
+  }
+  const response = await copilotFetch('/api/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ systemInstruction: systemText, messages, documentId }),
+    body: JSON.stringify({ systemInstruction: clipUtf8(systemText, 10000), messages, documentId }),
   });
-  const data = (await response.json()) as ChatResponse;
+  const data = await readCopilotJson<ChatResponse>(response);
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
   return data;
 }
@@ -70,8 +82,8 @@ export default function Copilot() {
 
   const refreshDocuments = async () => {
     try {
-      const response = await fetch('/api/knowledge/documents');
-      const data = (await response.json()) as DocumentResponse;
+      const response = await copilotFetch('/api/knowledge/documents');
+      const data = await readCopilotJson<DocumentResponse>(response);
       if (!response.ok) throw new Error(data.error || 'Could not load study library.');
       const loaded = data.documents || [];
       setDocuments(loaded);
@@ -90,10 +102,10 @@ export default function Copilot() {
     setUploading(true);
     setLibraryError(null);
     try {
-      const response = await fetch(`/api/knowledge/documents?name=${encodeURIComponent(file.name)}&subjectId=${encodeURIComponent(uploadSubject)}`, {
+      const response = await copilotFetch(`/api/knowledge/documents?name=${encodeURIComponent(file.name)}&subjectId=${encodeURIComponent(uploadSubject)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
       });
-      const data = (await response.json()) as DocumentResponse;
+      const data = await readCopilotJson<DocumentResponse>(response);
       if (!response.ok) throw new Error(data.error || `Upload failed (${response.status})`);
       if (data.document) setSelectedId(data.document.id);
       await refreshDocuments();
@@ -108,10 +120,10 @@ export default function Copilot() {
   const saveDocument = async () => {
     if (!editingDocument) return;
     try {
-      const response = await fetch('/api/knowledge/documents/' + encodeURIComponent(editingDocument.id), {
+      const response = await copilotFetch('/api/knowledge/documents/' + encodeURIComponent(editingDocument.id), {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(editingDocument),
       });
-      const result = (await response.json()) as DocumentResponse;
+      const result = await readCopilotJson<DocumentResponse>(response);
       if (!response.ok) throw new Error(result.error || 'Could not update document.');
       setEditingDocument(null); await refreshDocuments();
     } catch (err) { setLibraryError(err instanceof Error ? err.message : 'Could not update document.'); }
@@ -120,8 +132,8 @@ export default function Copilot() {
   const removeDocument = async (document: StudyDocument) => {
     setLibraryError(null);
     try {
-      const response = await fetch(`/api/knowledge/documents/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
-      const data = (await response.json()) as DocumentResponse;
+      const response = await copilotFetch(`/api/knowledge/documents/${encodeURIComponent(document.id)}`, { method: 'DELETE' });
+      const data = await readCopilotJson<DocumentResponse>(response);
       if (!response.ok) throw new Error(data.error || 'Could not delete document.');
       const remaining = documents.filter(item => item.id !== document.id);
       setDocuments(remaining);
@@ -140,6 +152,7 @@ export default function Copilot() {
       const reply = await askCopilot(next.slice(-39), buildContext(workspace, contextSubject), documentId);
       setMessages([...next, { role: 'assistant', text: reply.text || 'The Copilot returned an empty response.', sources: reply.sources }]);
     } catch (err) {
+      setMessages(messages); setInput(question);
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally { setBusy(false); }
   };
@@ -149,8 +162,8 @@ export default function Copilot() {
     const next: Msg[] = [...messages, { role: 'user', text: 'Summarize the selected document.' }];
     setMessages(next); setBusy(true); setError(null);
     try {
-      const response = await fetch('/api/knowledge/documents/' + encodeURIComponent(selectedId) + '/summary', { method: 'POST' });
-      const result = (await response.json()) as ChatResponse;
+      const response = await copilotFetch('/api/knowledge/documents/' + encodeURIComponent(selectedId) + '/summary', { method: 'POST' });
+      const result = await readCopilotJson<ChatResponse>(response);
       if (!response.ok || !result.text) throw new Error(result.error || 'Could not summarize the document.');
       setMessages([...next, { role: 'assistant', text: result.text, sources: result.sources }]);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not summarize the document.'); }
@@ -257,7 +270,7 @@ export default function Copilot() {
           <div ref={endRef} />
         </div>
         <form onSubmit={onSubmit} className="flex gap-2 border-t border-slate-200 p-4 dark:border-white/10">
-          <input className="input" placeholder={selectedId ? "Ask about the selected document…" : "Ask about your subjects, deadlines or notes…"} value={input} disabled={busy} onChange={(e) => setInput(e.target.value)} />
+          <input className="input" maxLength={8000} placeholder={selectedId ? "Ask about the selected document…" : "Ask about your subjects, deadlines or notes…"} value={input} disabled={busy} onChange={(e) => setInput(e.target.value)} />
           <button type="submit" className="btn !px-4" disabled={busy || !input.trim()} aria-label="Send"><Send size={15} /></button>
         </form>
       </Card>

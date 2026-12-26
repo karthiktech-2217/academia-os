@@ -26,9 +26,8 @@ export function normalizeTranscript(input: Transcript | undefined, legacy: { sem
   return { ...source, results, years, normalized: true };
 }
 export function subjectGradePoints(row: MarkRow, internalWeight: number, boundaries: Record<string, number>, points: Record<string, number>): number | null {
-  if (row.ia1 === null || row.ia2 === null || row.see === null || row.ia1Max <= 0 || row.ia2Max <= 0 || row.seeMax <= 0) return null;
-  const internal = (row.ia1 / row.ia1Max + row.ia2 / row.ia2Max) / 2 * 100;
-  const percent = internal * internalWeight / 100 + row.see / row.seeMax * 100 * (1 - internalWeight / 100);
+  const percent = subjectMarkPercent(row, internalWeight);
+  if (percent === null) return null;
   const grade = Object.entries(boundaries).sort((a, b) => b[1] - a[1]).find(([, minimum]) => percent >= minimum)?.[0];
   return grade === undefined ? null : points[grade] ?? null;
 }
@@ -63,4 +62,25 @@ export function latestTranscript(input: Transcript | undefined, legacy: { sem: n
   if (!year) return null;
   const { semesters, years } = transcriptAverages(transcript);
   return { semester: semester || null, sgpa: semesters[semester - 1]?.sgpa ?? null, year, yearCgpa: years[year - 1]?.cgpa ?? null };
+}
+
+
+/** Combined percentage for a complete semester subject record. */
+export function subjectMarkPercent(row: MarkRow, internalWeight: number): number | null {
+  const marks = [row.ia1, row.ia2, row.see];
+  const maxima = [row.ia1Max, row.ia2Max, row.seeMax];
+  if (!Number.isFinite(internalWeight) || internalWeight < 0 || internalWeight > 100 ||
+    marks.some((n, i) => n === null || !Number.isFinite(n) || n < 0 || n > maxima[i]) ||
+    maxima.some(n => !Number.isFinite(n) || n <= 0)) return null;
+  const internal = ((row.ia1! / row.ia1Max) + (row.ia2! / row.ia2Max)) * 50;
+  return internal * internalWeight / 100 + (row.see! / row.seeMax) * (100 - internalWeight);
+}
+
+/** Ignore empty future semesters; include partial marks in the selected semester. */
+export function latestMarkedSemester(input: Transcript | undefined, legacy: { sem: number; credits: number; sgpa: number }[] = []) {
+  const transcript = normalizeTranscript(input, legacy);
+  const semester = Math.max(0, ...transcript.rows.filter(r =>
+    r.semester >= 1 && r.semester <= 8 && [r.ia1, r.ia2, r.see].some(n => n !== null && Number.isFinite(n)),
+  ).map(r => r.semester));
+  return semester ? { semester, rows: transcript.rows.filter(r => r.semester === semester) } : null;
 }

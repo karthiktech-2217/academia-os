@@ -1,11 +1,14 @@
 import { DAYS, localDate, uid, type Day, type StudySession, type Workspace } from '../workspace';
 import { attendancePct } from './calc';
+import { latestMarkedSemester, subjectMarkPercent } from './transcript';
 export function generatePlan(data: Workspace, start: string): StudySession[] {
   if (!data.subjects.length || !start) return [];
   const p = data.preferences;
+  const latest = latestMarkedSemester(data.transcript, data.semesters);
+  const scores = new Map((latest?.rows ?? []).map(r => [r.code.trim().toUpperCase(), subjectMarkPercent(r, p.internalWeight)]));
   const subjects = [...data.subjects].sort((a, b) => {
     const risk = (s: typeof a) => (s.total ? Math.max(0, (s.attendanceTarget ?? p.attendanceTarget) - attendancePct(s.attended, s.total)) : 0)
-      + (s.maxInternal ? 100 - 100 * s.internal / s.maxInternal : 0);
+      + (scores.get(s.id.trim().toUpperCase()) != null ? 100 - scores.get(s.id.trim().toUpperCase())! : 0);
     return risk(b) - risk(a);
   });
   const result: StudySession[] = [];

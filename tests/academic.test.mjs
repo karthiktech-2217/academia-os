@@ -61,3 +61,13 @@ test('timetable overlap and recurrence', () => {
   assert.equal(math.occursOn(slot, new Date('2026-12-28T12:00:00')), false);
   assert.equal(math.occursOn(slot, new Date('2027-01-04T12:00:00')), true);
 });
+
+test('latest marked semester ignores empty future records and includes partial marks', () => {
+  const row = { id: 'a', semester: 2, code: 'CS', subject: 'Computing', credits: 3, ia1: 18, ia2: 16, see: 70, ia1Max: 20, ia2Max: 20, seeMax: 100 };
+  const data = { rows: [row, { ...row, id: 'b', semester: 3, ia1: null, ia2: null, see: null }], results: [] };
+  assert.equal(transcript.latestMarkedSemester(data).semester, 2);
+  assert.equal(transcript.subjectMarkPercent(row, 50), 77.5);
+  assert.equal(transcript.subjectMarkPercent({ ...row, see: null }, 50), null);
+  assert.equal(transcript.subjectMarkPercent({ ...row, see: 0 }, 0), 0);
+  assert.equal(transcript.latestMarkedSemester({ rows: [], results: [] }), null);
+});

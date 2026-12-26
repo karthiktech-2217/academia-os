@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import Insights from '../components/Insights';
+import { CalendarCheck, ClipboardList, FileText, GraduationCap } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, ClipboardList, CalendarDays, CalendarCheck, FileText, BookOpen, Target, Library } from 'lucide-react';
-import { NAV } from '../nav';
 import { Card, Empty, PageHeader, Progress, SectionTitle } from '../components/ui';
 import { useWorkspace, type Widget } from '../workspace';
 import { useStore } from '../store';
@@ -38,20 +37,52 @@ export default function Overview() {
     goals: { title: 'Study goals', to: '/planner', body: data.goals.length ? data.goals.map(g => <div key={g.id} className="py-1"><p>{g.title} · {minutes}/{g.targetMinutes} min</p><Progress value={100 * minutes / g.targetMinutes} /></div>) : <Empty text="Set a study goal in the planner." /> },
     materials: { title: 'Study library', to: '/copilot', body: <p>{materials === null ? 'Open the library to view your materials.' : materials + ' documents in the local library'}</p> },
   };
-  const widgetIcons = { performance: GraduationCap, deadlines: ClipboardList, classes: CalendarDays, attendance: CalendarCheck, exams: FileText, study: BookOpen, goals: Target, materials: Library };
+  const attended = data.subjects.reduce((n, x) => n + x.attended, 0), held = data.subjects.reduce((n, x) => n + x.total, 0);
+  const overall = held ? attendancePct(attended, held) : null;
+  const target = data.preferences.attendanceTarget;
+  const days = exams[0] ? Math.max(0, Math.ceil((new Date(exams[0].date + 'T00:00:00').getTime() - new Date().setHours(0, 0, 0, 0)) / 864e5)) : null;
+  const kpis: [string, string, string, typeof CalendarCheck, string][] = [
+    ['Attendance', overall === null ? '—' : overall.toFixed(1) + '%', held ? `${attended} of ${held} classes` : 'No classes recorded', CalendarCheck, '/attendance'],
+    ['Pending assignments', String(data.assignments.filter(a => !a.done).length), deadlines[0] ? 'Next due ' + formatDate(deadlines[0].due) : 'Nothing due', ClipboardList, '/assignments'],
+    ['Next exam', days === null ? '—' : days === 0 ? 'Today' : days === 1 ? '1 day' : days + ' days', exams[0]?.title || 'None scheduled', FileText, '/examinations'],
+    ['CGPA', String(marks?.yearCgpa ?? '—'), marks ? 'Year ' + marks.year : 'Add your results', GraduationCap, '/academics'],
+  ];
+  const visible = data.preferences.widgets.filter(w => w !== 'performance' && !data.preferences.hiddenWidgets.includes(w) && (w !== 'attendance' || data.preferences.attendanceAlerts));
   return <div>
-    <PageHeader title={'Welcome, ' + (data.preferences.name || user?.name || 'student')} subtitle={[data.preferences.program, data.preferences.semester && 'Semester ' + data.preferences.semester].filter(Boolean).join(' · ') || 'Your academic workspace'}>
-      <Link className="btn-ghost" to="/settings">Customize dashboard</Link>
+    <PageHeader title={'Welcome, ' + (data.preferences.name || user?.name || 'student')} subtitle={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}>
+      <div className="flex flex-wrap gap-2">
+        {data.preferences.quickActions.map(path => <Link key={path} className="btn-ghost capitalize" to={path}>{path.slice(1)}</Link>)}
+        <Link className="btn" to="/settings">Customize</Link>
+      </div>
     </PageHeader>
-    {mode === 'sample' && <p className="mb-4 text-sm text-amber-500">Sample workspace</p>}
-    <div className="quick-actions">{data.preferences.quickActions.map(path => <Link key={path} className="btn-ghost capitalize" to={path}>{NAV.find(n => n.to === path)?.label || path.slice(1)}</Link>)}</div>
-    {!data.subjects.length && <Card className="mb-4"><p className="mb-2">Start by adding your subjects and academic preferences.</p><Link className="btn" to="/academics">Add subjects</Link></Card>}
+    {!data.subjects.length && <Card className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm">Add your subjects to fill this dashboard.</p><Link className="btn" to="/academics">Add subjects</Link></Card>}
+    <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {kpis.map(([label, value, hint, Icon, to]) => <Link key={label} to={to} className="kpi">
+        <div className="flex items-center justify-between text-sm font-medium text-white/90">{label}<span className="rounded-xl bg-white/20 p-2.5"><Icon size={16} /></span></div>
+        <p className="mt-2 text-4xl font-bold tabular-nums">{value}</p><p className="mt-1 truncate text-xs text-white/80">{hint}</p>
+      </Link>)}
+    </div>
     <Insights />
-    <div className="dashboard-grid">
-      {data.preferences.widgets.filter(w => !data.preferences.hiddenWidgets.includes(w) && (w !== 'attendance' || data.preferences.attendanceAlerts)).map(w => {
+    <div className="grid gap-4 lg:grid-cols-3">
+      {data.subjects.length > 0 && <Card className="lg:col-span-3">
+        <div className="flex justify-between"><SectionTitle>Attendance by subject</SectionTitle><span className="text-xs text-slate-500">Marker shows your target</span></div>
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">{data.subjects.map(x => {
+          const p = x.total ? attendancePct(x.attended, x.total) : 0, goal = x.attendanceTarget ?? target;
+          return <div key={x.id}>
+            <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="truncate">{x.name}</span><span className={`tabular-nums ${x.total && p < goal ? 'font-semibold text-amber-600' : ''}`}>{x.total ? p.toFixed(0) + '%' : '—'}</span></div>
+            <div className="relative h-2 rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className={`grow-x h-full rounded-full ${p < goal ? 'bg-amber-500' : 'bg-blue-500'}`} style={{ width: `${Math.min(100, p)}%` }} />
+              <span className="absolute -top-1 h-4 w-0.5 bg-slate-400" style={{ left: `${Math.min(100, goal)}%` }} />
+            </div>
+          </div>;
+        })}</div>
+      </Card>}
+      {visible.map(w => {
         const item = widgets[w];
-        const Icon = widgetIcons[w];
-        return <Card key={w} className="dashboard-widget"><div className="widget-heading"><span className="widget-icon"><Icon size={18} /></span><SectionTitle>{item.title}</SectionTitle></div><div className="widget-body">{item.body}</div><Link className="widget-link" to={item.to}>Open section →</Link></Card>;
+        return <Card key={w} className="lift flex flex-col">
+          <div className="flex justify-between"><SectionTitle>{item.title}</SectionTitle><Link className="text-xs font-medium text-blue-600" to={item.to}>View all</Link></div>
+          <div className="text-sm [&>p]:border-b [&>p]:border-slate-100 [&>p]:py-2.5 [&>p:last-child]:border-0 dark:[&>p]:border-slate-800">{item.body}</div>
+        </Card>;
       })}
     </div>
   </div>;
