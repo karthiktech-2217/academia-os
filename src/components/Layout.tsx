@@ -10,7 +10,7 @@ import CommandPalette from './CommandPalette';
 const groups = [
   { title: 'Workspace', paths: ['/overview', '/academics', '/attendance', '/timetable'] },
   { title: 'Study', paths: ['/assignments', '/examinations', '/planner', '/copilot', '/analytics'] },
-  { title: 'Student life', paths: ['/placement', '/campus'] },
+  { title: 'Student life', paths: ['/placement', '/campus', '/department'] },
   { title: 'Preferences', paths: ['/notifications', '/settings'] },
 ];
 

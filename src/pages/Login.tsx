@@ -1,55 +1,71 @@
 import { useState, type FormEvent } from 'react';
-import { motion } from 'framer-motion';
-import { useStore } from '../store';
+import { useStore, type User } from '../store';
+import { api } from '../lib/api';
+
+const ROLES = [['student', 'Student'], ['faculty', 'Faculty'], ['hod', 'HOD']] as const;
 
 export default function Login() {
   const { login } = useStore();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const next: { email?: string; password?: string } = {};
-    if (!/^\S+@\S+\.\S+$/.test(email)) next.email = 'Enter a valid email address';
-    if (password.length < 6) next.password = 'Password must be at least 6 characters';
-    setErrors(next);
-    if (Object.keys(next).length === 0) login(email);
+  const [isNew, setNew] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'student', inviteCode: '', share: false });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k: string, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const r = await api<{ user: User; token: string }>(`/api/auth/${isNew ? 'register' : 'login'}`, 'POST', form);
+      login(r.user, r.token);
+    } catch (err) { setError((err as Error).message); setBusy(false); }
   };
-
+  const offline = () => {
+    const email = form.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Enter your email first, then continue offline.');
+    login({ id: 'local-' + email, email, name: form.name || email.split('@')[0], role: 'student', share: false }, 'local');
+  };
+  const field = (k: 'name' | 'email' | 'password' | 'inviteCode', label: string, type = 'text') => (
+    <label className="block text-sm font-medium">{label}
+      <input className="input mt-1" type={type} required value={form[k]} onChange={(e) => set(k, e.target.value)} />
+    </label>
+  );
   return (
-    <div className="login-screen relative grid min-h-screen place-items-center overflow-hidden p-4">
-      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-violet-600/30 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-blue-600/30 blur-3xl" />
-      <motion.form
-        onSubmit={submit}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="glass relative w-full max-w-md space-y-5 p-8"
-      >
-        <div className="text-center">
-          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-lg font-bold text-white shadow-lg shadow-violet-600/30">A</div>
-          <h1 className="text-2xl font-semibold tracking-tight">ACADEMIA OS</h1>
-          <p className="mt-1 text-sm text-slate-500">Sign in to your academic workspace</p>
-        </div>
-
+    <div className="login-layout grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <aside className="login-intro hidden flex-col justify-between bg-[#111736] p-12 text-white lg:flex">
+        <p className="font-semibold">Academia OS</p>
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">Email</label>
-          <input className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@college.edu" />
-          {errors.email && <p className="mt-1 text-xs text-rose-500">{errors.email}</p>}
+          <h2 className="max-w-lg text-4xl font-semibold leading-tight">Run your semester from one clear dashboard.</h2>
+          <p className="mt-3 max-w-md text-blue-200">Attendance, assignments, exams and study notes, synced across your devices.</p>
+          <div className="mt-10 max-w-md rounded-xl border border-white/10 bg-white/5 p-5" aria-hidden="true">
+            <p className="mb-4 text-xs text-blue-200">Example: attendance by subject</p>
+            {[['Data Structures', 88], ['Mathematics', 79], ['Digital Design', 68]].map(([name, v]) => (
+              <div key={name} className="mb-3">
+                <div className="mb-1 flex justify-between text-sm"><span>{name}</span><span className="tabular-nums">{v}%</span></div>
+                <div className="h-1.5 rounded-full bg-white/10"><div className={`grow-x h-full rounded-full ${Number(v) < 75 ? 'bg-amber-400' : 'bg-blue-400'}`} style={{ width: `${v}%` }} /></div>
+              </div>))}
+          </div>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-slate-500">Password</label>
-          <input type="password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
-          {errors.password && <p className="mt-1 text-xs text-rose-500">{errors.password}</p>}
-        </div>
-
-        <button type="submit" className="btn w-full">Sign in</button>
-
-        <p className="rounded-xl bg-amber-400/10 p-3 text-center text-xs text-amber-600 dark:text-amber-300">
-          Local prototype sign-in. Use any email and a 6+ character password to open a browser-local workspace.
-        </p>
-      </motion.form>
+        <p className="text-xs text-blue-300">Built for students, faculty and HODs.</p>
+      </aside>
+      <main className="login-form-pane grid place-items-center p-6">
+        <form onSubmit={submit} className="w-full max-w-sm space-y-4">
+          <h1 className="text-3xl font-semibold tracking-tight">{isNew ? 'Create your account' : 'Sign in to Academia OS'}</h1>
+          {isNew && <>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-200 p-1 dark:bg-white/10" role="group" aria-label="Role">
+              {ROLES.map(([v, l]) => <button type="button" key={v} aria-pressed={form.role === v} onClick={() => set('role', v)} className={`rounded-lg py-2 text-sm ${form.role === v ? 'bg-violet-600 text-white' : ''}`}>{l}</button>)}
+            </div>
+            {field('name', 'Full name')}
+          </>}
+          {field('email', 'Email', 'email')}
+          {field('password', 'Password', 'password')}
+          {isNew && (form.role === 'student'
+            ? <p className="text-sm">Join your classes from the Department page after signing in.</p>
+            : field('inviteCode', 'Staff invite code', 'password'))}
+          {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
+          <button className="btn w-full" disabled={busy}>{busy ? 'Please wait…' : isNew ? 'Create account' : 'Sign in'}</button>
+          <button type="button" className="w-full text-sm text-violet-500" onClick={() => { setNew(!isNew); setError(''); }}>{isNew ? 'I already have an account' : 'Create a new account'}</button>
+          <button type="button" className="btn-ghost w-full" onClick={offline}>Continue offline on this device</button>
+        </form>
+      </main>
     </div>
   );
 }

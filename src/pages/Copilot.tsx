@@ -169,9 +169,9 @@ export default function Copilot() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="flex items-center gap-2 font-semibold"><FileText size={17} className="text-violet-600" /> Study library</h2>
-            <p className="mt-1 text-xs text-slate-500">Add PDF, TXT or Markdown notes for the Copilot to search.</p>
+            <p className="mt-1 text-xs text-slate-500">Add PDF, TXT, Markdown or photo (PNG, JPG) notes for the Copilot to search.</p>
           </div>
-          <input ref={fileRef} type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" className="hidden" onChange={(e) => void uploadFile(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept=".pdf,.txt,.md,.png,.jpg,.jpeg,application/pdf,text/plain,text/markdown,image/png,image/jpeg" className="hidden" onChange={(e) => void uploadFile(e.target.files?.[0])} />
           <button type="button" className="btn-ghost inline-flex items-center gap-2 text-sm disabled:opacity-50" disabled={uploading} onClick={() => fileRef.current?.click()}>
             {uploading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
             {uploading ? 'Indexing…' : 'Add study material'}
@@ -234,7 +234,7 @@ export default function Copilot() {
           {messages.length === 0 && (
             <div className="grid h-full place-items-center text-center">
               <div>
-                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white"><Sparkles size={20} /></div>
+                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-800 to-violet-800 text-white"><Sparkles size={20} /></div>
                 <p className="font-medium">How can I help with your studies?</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {SUGGESTIONS.map((s) => <button key={s} onClick={() => void send(s)} className="btn-ghost text-xs disabled:opacity-40">{s}</button>)}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import CheckIn from '../components/CheckIn';
 import { Card, Empty, PageHeader, Progress, SectionTitle } from '../components/ui';
 import { Field, NumberField } from '../components/fields';
 import { attendancePct } from '../lib/calc';
@@ -10,12 +11,13 @@ export default function Attendance() {
   const [date, setDate] = useState(localDate());
   const [present, setPresent] = useState(true);
   const [remaining, setRemaining] = useState(10);
+  const manual = data.subjects.filter(s => !s.id.startsWith('cls-'));
   const subject = data.subjects.find(s => s.id === subjectId) || data.subjects[0];
   const target = subject?.attendanceTarget ?? data.preferences.attendanceTarget;
   const plan = subject && attendancePlan(subject.attended, subject.total, target, remaining);
   return <div>
     <PageHeader title="Attendance" subtitle="Record classes and plan toward your own attendance targets." />
-    {!subject ? <Empty text="Add subjects in My Academics to track attendance." /> : <div className="attendance-grid grid gap-4 lg:grid-cols-2">
+    {!subject ? <><CheckIn /><Empty text="Add subjects in My Academics, or join a class on the Department page." /></> : <div className="attendance-grid grid gap-4 lg:grid-cols-2">
       {data.subjects.map(s => {
         const pct = attendancePct(s.attended, s.total), required = s.attendanceTarget ?? data.preferences.attendanceTarget;
         return <Card key={s.id} className="attendance-subject">
@@ -27,19 +29,20 @@ export default function Attendance() {
           <button className="mt-3 text-sm text-violet-500" onClick={() => setSubjectId(s.id)}>Use in calculator</button>
         </Card>;
       })}
-      <Card>
+      <CheckIn />
+      {subject && !subject.id.startsWith('cls-') && <Card>
         <SectionTitle>Record a class</SectionTitle>
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault();
           update(p => ({ ...p, subjects: p.subjects.map(s => s.id === subject.id ? { ...s, total: s.total + 1, attended: s.attended + Number(present) } : s),
             attendanceRecords: [...p.attendanceRecords, { id: uid(), subjectId: subject.id, date, present }] }));
         }}>
-          <Field label="Subject"><select className="input" value={subject.id} onChange={e => setSubjectId(e.target.value)}>{data.subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+          <Field label="Subject"><select className="input" value={subject.id} onChange={e => setSubjectId(e.target.value)}>{manual.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
           <Field label="Date"><input className="input" type="date" required value={date} onChange={e => setDate(e.target.value)} /></Field>
           <Field label="Status"><select className="input" value={String(present)} onChange={e => setPresent(e.target.value === 'true')}><option value="true">Present</option><option value="false">Absent</option></select></Field>
           <button className="btn" type="submit">Record attendance</button>
         </form>
-      </Card>
+      </Card>}
       <Card>
         <SectionTitle>Attendance planner</SectionTitle>
         <p className="mb-3 text-sm">{subject.name} · target {target}%</p>

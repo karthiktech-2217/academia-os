@@ -3,13 +3,14 @@ import {
 } from 'react';
 import { ASSIGNMENTS as BASE_ASSIGNMENTS, DEFAULT_SUBMITTED, type Assignment } from './data/demo';
 
-export interface User { name: string; email: string; role: 'Student' }
+export interface User { id: string; name: string; email: string; role: 'student' | 'faculty' | 'hod'; share: boolean }
 export interface Task { id: string; title: string; done: boolean }
 interface Toast { id: number; message: string }
 
 interface StoreValue {
   user: User | null;
-  login: (email: string) => void;
+  login: (user: User, token: string) => void;
+  setUser: (user: User) => void;
   logout: () => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
@@ -45,7 +46,7 @@ function usePersisted<T>(key: string, initial: T) {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = usePersisted<User | null>('academia.user', null);
-  const [theme, setTheme] = usePersisted<'dark' | 'light'>('academia.theme', 'light');
+  const [theme, setTheme] = usePersisted<'dark' | 'light'>('academia.theme.v2', 'light');
   const [submitted, setSubmitted] = usePersisted<string[]>('academia.submitted', DEFAULT_SUBMITTED);
   const [custom, setCustom] = usePersisted<Assignment[]>('academia.assignments', []);
   const [tasks, setTasks] = usePersisted<Task[]>('academia.tasks', [
@@ -73,12 +74,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<StoreValue>(() => ({
     user,
-    login: (email) => {
-      const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      setUser({ name, email, role: 'Student' });
-      toast(`Welcome, ${name}`);
+    login: (next, token) => {
+      localStorage.setItem('academia.token', token);
+      setUser(next);
+      toast(`Welcome, ${next.name}`);
     },
-    logout: () => setUser(null),
+    logout: () => {
+      void fetch('/api/me/logout', { method: 'POST' }).finally(() => { localStorage.removeItem('academia.token'); setUser(null); });
+    },
+    setUser,
     theme,
     toggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
     assignments: [...BASE_ASSIGNMENTS, ...custom],

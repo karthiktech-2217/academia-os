@@ -202,3 +202,11 @@ html.dark[data-accent="violet"] { --action: var(--color-violet-light); --action-
 html.dark[data-accent="blue"] { --action: var(--color-blue-light); --action-hover: var(--color-blue-light); --color-primary-subtle: #213653; }
 .btn { background: var(--color-primary); border-color: var(--color-primary); }
 .btn:hover:not(:disabled) { background: var(--color-primary-hover); border-color: var(--color-primary-hover); }
+
+.login-layout .login-intro { background: var(--surface); color: var(--ink); border-right: 1px solid var(--line); }
+.login-layout .login-intro p { color: var(--muted); }
+.login-layout .login-intro > div > div { border-color: var(--line); background: var(--canvas); }
+.login-layout .login-intro .bg-white\/10 { background: var(--line); }
+.login-layout .login-form-pane form { background: var(--surface); border: 1px solid var(--line); padding: 28px; border-radius: 14px; }
+.page-overview .dashboard-grid + * { margin-top: 16px; }
+.page-overview .glass { border-color: var(--line); }

@@ -1,3 +1,4 @@
+import { mountPlatform } from './platform.mjs';
 import { retrieveStudyPassages } from './study-retrieval.mjs';
 import 'dotenv/config';
 import express from 'express';
@@ -5,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const app = express();
 const port = Number(process.env.PORT || 8787);
@@ -15,7 +15,11 @@ const dataDir = process.env.ACADEMIA_DATA_DIR || path.join(path.dirname(fileURLT
 const indexPath = path.join(dataDir, 'knowledge-index.json');
 
 app.disable('x-powered-by');
+mountPlatform(app, dataDir);
 app.use(express.json({ limit: '64kb' }));
+
+// OCR unpacks its language data into the data folder.
+await mkdir(dataDir, { recursive: true });
 
 async function loadIndex() {
   try {
@@ -50,10 +54,16 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, groqConfigured: Boolean(groqApiKey), model: groqModel });
 });
 
-app.get('/api/knowledge/documents', async (_req, res) => {
+app.get('/api/knowledge/documents', async (req, res) => {
   try {
-    const { documents } = await loadIndex();
-    res.json({ documents: documents.map(({ id, name, uploadedAt, chunks, subjectId }) => ({ id, name, uploadedAt, subjectId: subjectId || '', chunks: chunks.length })) });
+    const index = await loadIndex();
+    const { documents } = index;
+    const unowned = documents.filter(d => !d.owner);
+    if (unowned.length && req.user.role === 'student') {
+      unowned.forEach(d => { d.owner = req.user.id; });
+      await saveIndex(index);
+    }
+    res.json({ documents: documents.filter(d => d.owner === req.user.id).map(({ id, name, uploadedAt, chunks, subjectId }) => ({ id, name, uploadedAt, subjectId: subjectId || '', chunks: chunks.length })) });
   } catch {
     res.status(500).json({ error: 'Could not read the local study library.' });
   }
@@ -63,23 +73,31 @@ app.post('/api/knowledge/documents', express.raw({ type: 'application/octet-stre
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Choose a non-empty PDF, TXT or Markdown file.' });
   const name = path.basename(String(req.query.name || 'study-material')).slice(0, 180);
   const extension = path.extname(name).toLowerCase();
-  if (!['.pdf', '.txt', '.md'].includes(extension)) return res.status(400).json({ error: 'Supported files are PDF, TXT and Markdown.' });
+  if (!['.pdf', '.txt', '.md', '.png', '.jpg', '.jpeg'].includes(extension)) return res.status(400).json({ error: 'Supported files are PDF, TXT, Markdown, PNG and JPG.' });
   try {
     const pages = [];
     if (extension === '.pdf') {
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
       const pdf = await pdfjs.getDocument({ data: new Uint8Array(req.body) }).promise;
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
         pages.push({ page: pageNumber, text: content.items.map((item) => item.str || '').join(' ') });
       }
+    } else if (['.png', '.jpg', '.jpeg'].includes(extension)) {
+      // Check the file signature so a damaged upload cannot crash the OCR worker.
+      if (!['89504e47', 'ffd8ff'].some(magic => req.body.toString('hex', 0, 4).startsWith(magic))) return res.status(400).json({ error: 'That file is not a valid PNG or JPG image.' });
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('eng', 1, { langPath: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', '@tesseract.js-data', 'eng', '4.0.0_best_int'), cachePath: dataDir, errorHandler: () => {} });
+      try { pages.push({ page: null, text: (await worker.recognize(req.body)).data.text }); }
+      finally { await worker.terminate(); }
     } else {
       pages.push({ page: null, text: req.body.toString('utf8') });
     }
     const chunks = pages.flatMap(({ page, text }) => chunkText(text, page));
     if (!chunks.length) return res.status(400).json({ error: 'No readable text found. Scanned image PDFs need OCR before upload.' });
     if (chunks.length > 60) return res.status(413).json({ error: 'This file is too long for the starter library. Split it into smaller files and upload again.' });
-    const document = { id: randomUUID(), name, subjectId: String(req.query.subjectId || '').slice(0, 100), uploadedAt: new Date().toISOString(), chunks };
+    const document = { id: randomUUID(), owner: req.user.id, name, subjectId: String(req.query.subjectId || '').slice(0, 100), uploadedAt: new Date().toISOString(), chunks };
     const index = await loadIndex();
     index.documents.push(document);
     await saveIndex(index);
@@ -93,7 +111,7 @@ app.post('/api/knowledge/documents/:id/summary', async (req, res) => {
   if (!groqApiKey) return res.status(503).json({ error: 'Groq is not configured. Configure the backend and restart it.' });
   try {
     const index = await loadIndex();
-    const document = index.documents.find(item => item.id === req.params.id);
+    const document = index.documents.find(item => item.id === req.params.id && item.owner === req.user.id);
     if (!document?.chunks?.length) return res.status(404).json({ error: 'Readable document not found.' });
     const complete = async (instruction, content) => {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -124,7 +142,7 @@ app.post('/api/knowledge/documents/:id/summary', async (req, res) => {
 app.patch('/api/knowledge/documents/:id', async (req, res) => {
   try {
     const index = await loadIndex();
-    const document = index.documents.find(item => item.id === req.params.id);
+    const document = index.documents.find(item => item.id === req.params.id && item.owner === req.user.id);
     if (!document) return res.status(404).json({ error: 'Document not found.' });
     const name = typeof req.body.name === 'string' ? req.body.name.trim() : document.name;
     if (!name || name.length > 180) return res.status(400).json({ error: 'Enter a document name of at most 180 characters.' });
@@ -139,7 +157,7 @@ app.patch('/api/knowledge/documents/:id', async (req, res) => {
 app.delete('/api/knowledge/documents/:id', async (req, res) => {
   try {
     const index = await loadIndex();
-    const updated = index.documents.filter((document) => document.id !== req.params.id);
+    const updated = index.documents.filter((document) => document.id !== req.params.id || document.owner !== req.user.id);
     if (updated.length === index.documents.length) return res.status(404).json({ error: 'Document not found.' });
     index.documents = updated;
     await saveIndex(index);
@@ -160,6 +178,7 @@ app.post('/api/chat', async (req, res) => {
   try {
     const lastUser = [...messages].reverse().find((message) => message.role === 'user');
     const index = await loadIndex();
+    index.documents = index.documents.filter(d => d.owner === req.user.id);
     if (documentId && !index.documents.some(document => document.id === documentId)) {
       return res.status(404).json({ error: 'Selected study document no longer exists.' });
     }
@@ -189,5 +208,9 @@ app.post('/api/chat', async (req, res) => {
     res.status(timeout ? 504 : 502).json({ error: timeout ? 'Groq request timed out.' : (error.message || 'Could not reach Groq.') });
   }
 });
+
+const site = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+app.use(express.static(site));
+app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(site, 'index.html'), (error) => error && res.status(404).end()));
 
 app.listen(port, () => console.log(`ACADEMIA OS backend listening on http://localhost:${port}`));

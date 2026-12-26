@@ -2,3 +2,6 @@ node_modules
 dist
 .env
 backend/data/knowledge-index.json
+
+# Accounts, records and uploads
+backend/data/

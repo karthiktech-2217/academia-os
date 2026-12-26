@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Insights from '../components/Insights';
 import { Link } from 'react-router-dom';
 import { GraduationCap, ClipboardList, CalendarDays, CalendarCheck, FileText, BookOpen, Target, Library } from 'lucide-react';
 import { NAV } from '../nav';
@@ -45,6 +46,7 @@ export default function Overview() {
     {mode === 'sample' && <p className="mb-4 text-sm text-amber-500">Sample workspace</p>}
     <div className="quick-actions">{data.preferences.quickActions.map(path => <Link key={path} className="btn-ghost capitalize" to={path}>{NAV.find(n => n.to === path)?.label || path.slice(1)}</Link>)}</div>
     {!data.subjects.length && <Card className="mb-4"><p className="mb-2">Start by adding your subjects and academic preferences.</p><Link className="btn" to="/academics">Add subjects</Link></Card>}
+    <Insights />
     <div className="dashboard-grid">
       {data.preferences.widgets.filter(w => !data.preferences.hiddenWidgets.includes(w) && (w !== 'attendance' || data.preferences.attendanceAlerts)).map(w => {
         const item = widgets[w];
