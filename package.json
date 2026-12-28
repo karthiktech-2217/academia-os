@@ -9,7 +9,7 @@
         "start": "vite build && node backend/server.js",
         "build": "vite build",
         "typecheck": "tsc --noEmit",
-        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs backend/ai-completion.test.mjs tests/classroom.test.mjs",
+        "test": "node --test tests/academic.test.mjs tests/library.test.mjs backend/study-retrieval.test.mjs backend/ai-completion.test.mjs tests/classroom.test.mjs backend/hosted-storage.test.mjs",
         "preview": "vite preview",
         "backend:dev": "node --watch backend/server.js",
         "backend:start": "node backend/server.js"
@@ -22,6 +22,7 @@
         "lucide-react": "^0.427.0",
         "nodemailer": "^6.10.1",
         "pdfjs-dist": "^6.5.438",
+        "pg": "^8.23.1",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "react-router-dom": "^6.26.0",

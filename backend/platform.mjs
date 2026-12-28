@@ -9,14 +9,16 @@ const derive = promisify(scrypt);
 const sha = (v) => createHash('sha256').update(v).digest('hex');
 const WEEK = 7 * 864e5;
 
-export function mountPlatform(app, dataDir) {
+export function mountPlatform(app, dataDir, onSave = () => {}) {
   const file = path.join(dataDir, 'platform.json');
   let db = { users: [], sessions: {}, workspaces: {}, notices: [] };
   try { db = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   const save = () => {
     mkdirSync(dataDir, { recursive: true });
-    writeFileSync(file + '.tmp', JSON.stringify(db), { mode: 0o600 });
+    const contents = JSON.stringify(db);
+    writeFileSync(file + '.tmp', contents, { mode: 0o600 });
     renameSync(file + '.tmp', file);
+    onSave(contents);
   };
   const view = ({ id, name, email, role, share }) => ({ id, name, email, role, share });
   const fail = (res, code, error) => res.status(code).json({ error });

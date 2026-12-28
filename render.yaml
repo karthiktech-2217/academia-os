@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: academia-os-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run backend:start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: ACADEMIA_DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

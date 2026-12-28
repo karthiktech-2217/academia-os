@@ -1,5 +1,8 @@
 import { AiServiceError, completeStudyChat } from './ai-completion.mjs';
 import { mountPlatform } from './platform.mjs';
+import { openHostedStorage } from './hosted-storage.mjs';
+import { tmpdir } from 'node:os';
+import pg from 'pg';
 import { retrieveStudyPassages } from './study-retrieval.mjs';
 import 'dotenv/config';
 import express from 'express';
@@ -12,11 +15,27 @@ const app = express();
 const port = Number(process.env.PORT || 8787);
 const groqApiKey = process.env.GROQ_API_KEY;
 const groqModel = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
-const dataDir = process.env.ACADEMIA_DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
+const dataDir = process.env.ACADEMIA_DATA_DIR || (process.env.ACADEMIA_DATABASE_URL ? path.join(tmpdir(), 'academia-os') : path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'));
 const indexPath = path.join(dataDir, 'knowledge-index.json');
 
 app.disable('x-powered-by');
-mountPlatform(app, dataDir);
+const hostedStorage = await openHostedStorage(process.env.ACADEMIA_DATABASE_URL, dataDir,
+  connectionString => new pg.Pool({ connectionString }));
+if (hostedStorage) {
+  // Wait for workspace saves to reach the database before acknowledging them.
+  app.use((_req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      hostedStorage.flushPlatform().then(() => json(body), () => {
+        res.status(503);
+        json({ error: 'Could not save workspace data. Please try again.' });
+      });
+      return res;
+    };
+    next();
+  });
+}
+mountPlatform(app, dataDir, contents => hostedStorage?.savePlatform(contents));
 app.use(express.json({ limit: '64kb' }));
 
 // OCR unpacks its language data into the data folder.
@@ -37,6 +56,7 @@ async function saveIndex(index) {
   const temporary = `${indexPath}.${randomUUID()}.tmp`;
   await writeFile(temporary, JSON.stringify(index), 'utf8');
   await rename(temporary, indexPath);
+  if (hostedStorage) await hostedStorage.write('knowledge-index.json', JSON.stringify(index));
 }
 
 function chunkText(text, page) {
